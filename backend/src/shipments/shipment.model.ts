@@ -19,4 +19,13 @@ export interface Shipment {
 export interface ShipmentsListResponse {
   readonly items: readonly Shipment[];
   readonly total: number;
+  readonly page: number;
+  readonly pageSize: number;
+}
+
+export interface ShipmentsListQuery {
+  readonly status?: ShipmentStatus;
+  readonly query?: string;
+  readonly page: number;
+  readonly pageSize: number;
 }

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-import type { Shipment, ShipmentStatus, ShipmentsListResponse } from './shipment.model';
+import type { Shipment, ShipmentsListQuery, ShipmentsListResponse } from './shipment.model';
 
 const sampleShipments: readonly Shipment[] = [
   {
@@ -39,9 +39,9 @@ const sampleShipments: readonly Shipment[] = [
 
 @Injectable()
 export class ShipmentsService {
-  list(status?: ShipmentStatus, query?: string): ShipmentsListResponse {
+  list({ status, query, page, pageSize }: ShipmentsListQuery): ShipmentsListResponse {
     const search = query?.trim().toLowerCase() ?? '';
-    const items = sampleShipments.filter(
+    const matchingShipments = sampleShipments.filter(
       (item) =>
         (status === undefined || item.status === status) &&
         (search === '' ||
@@ -49,6 +49,12 @@ export class ShipmentsService {
           item.destinationCity.toLowerCase().includes(search)),
     );
 
-    return { items, total: items.length };
+    const offset = (page - 1) * pageSize;
+    return {
+      items: matchingShipments.slice(offset, offset + pageSize),
+      total: matchingShipments.length,
+      page,
+      pageSize,
+    };
   }
 }

@@ -176,6 +176,20 @@ The form control holds the text while you type. The URL holds the submitted
 query. The router dispatches `LoadShipments` and NGXS cancels an older
 request if it is still running.
 
+## Step 19: Paginate shipments on the server
+
+`GET /api/shipments` accepts `page` (default `1`) and `pageSize`
+(default `10`, maximum `50`). Page numbers are one-based. The API applies
+`q` and `status` before slicing the results. The response includes
+`items`, `total` for all matches, `page`, and `pageSize`.
+
+```sh
+curl "http://127.0.0.1:3001/api/shipments?page=2&pageSize=2"
+```
+
+A page past the last result returns an empty `items` array and keeps the
+filtered total. Invalid pagination values return HTTP 400.
+
 ## Verification
 
 ```sh
