@@ -47,6 +47,14 @@ list. In Redux DevTools, the **State** tab shows
 `store.selectSnapshot(ShipmentsState.items)` for a one-time read. The selector
 test uses `store.reset` to provide test data.
 
+## Step 7: Add a shipment
+
+Open the development server and click **Add sample shipment**. The button
+dispatches `AddShipment` with one local sample. The state handler uses
+`patchState` to append it, and the screen reads the updated list through
+`selectSignal`. In Redux DevTools, select **[Shipments] Add Shipment** and
+open **Diff** to see the new item. Refresh the page to restore the empty list.
+
 ## Verification
 
 ```sh

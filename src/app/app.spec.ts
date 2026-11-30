@@ -1,10 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { App } from './app';
+import { appConfig } from './app.config';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
+      providers: appConfig.providers,
     }).compileComponents();
   });
 
@@ -14,10 +16,20 @@ describe('App', () => {
     expect(app).toBeTruthy();
   });
 
-  it('should render title', () => {
+  it('renders a shipment after the add button dispatches an action', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, angular-ngxs');
+    const addButton = compiled.querySelector<HTMLButtonElement>('button')!;
+
+    expect(compiled.querySelector('h1')?.textContent).toBe('Shipments');
+    expect(compiled.querySelector('li')).toBeNull();
+    expect(addButton.disabled).toBeFalse();
+
+    addButton.click();
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('li')?.textContent).toContain('SHP-1001');
+    expect(addButton.disabled).toBeTrue();
   });
 });
