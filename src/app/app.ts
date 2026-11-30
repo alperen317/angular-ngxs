@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, type OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
@@ -38,7 +38,7 @@ const filterStatuses: readonly ShipmentStatus[] = [
   styleUrl: './app.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class App {
+export class App implements OnInit {
   private readonly store = inject(Store);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -62,6 +62,10 @@ export class App {
         this.store.dispatch(new SetStatusFilter(status));
       }
     });
+  }
+
+  ngOnInit(): void {
+    this.loadShipments();
   }
 
   protected addSampleShipment(): void {

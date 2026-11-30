@@ -97,7 +97,7 @@ distinguish from the Angular fixture during integration.
 ## Step 12: Connect Angular to the shipments API
 
 Start NestJS as shown in Step 10 and run `npm start` at the repository root in
-a second terminal. Click **Load shipments** in the Angular app.
+a second terminal.
 
 In the browser's **Network** tab, the request is `GET /api/shipments` on the
 Angular development URL. The Angular proxy in `src/proxy.conf.json` forwards it
@@ -110,10 +110,20 @@ Choose **Delivered** to add `?status=DELIVERED` to the Angular URL. The
 filter buttons update the query parameter. The page listens for the change and
 dispatches `SetStatusFilter`. The NGXS selector updates the visible rows.
 
-Refreshing a shared URL restores the selected filter. Click **Load shipments**
-to fetch the records again. **All** clears the status parameter and leaves
-other query parameters in place. An unrecognized status displays all
-shipments.
+Refreshing a shared URL restores the selected filter. **All** clears the status
+parameter and leaves other query parameters in place. An unrecognized status
+displays all shipments.
+
+## Step 14: Load shipments on startup
+
+Opening or refreshing the page automatically dispatches `LoadShipments`.
+Opening `/?status=DELIVERED` shows delivered shipments as soon as the request
+succeeds. **Load shipments** can still refresh the data manually, and
+**Retry loading** appears if the first request fails.
+
+In Redux DevTools, `@@INIT` shows the registered defaults. Select
+`[Shipments] Set Status Filter` for the filter restored from the URL and
+`[Shipments] Load Shipments` for the result of the startup request.
 
 ## Verification
 

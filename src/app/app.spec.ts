@@ -1,16 +1,32 @@
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
 import { App } from './app';
 import { appConfig } from './app.config';
+import type { Shipment } from './shipments/shipment.model';
+
+const delivered: Shipment = {
+  id: 'shipment-2',
+  trackingNumber: 'SHP-2102',
+  originWarehouseId: 'warehouse-1',
+  destinationCity: 'Bursa',
+  estimatedDeliveryAt: '2026-12-01T12:00:00Z',
+  status: 'DELIVERED',
+};
 
 describe('App', () => {
+  let http: HttpTestingController;
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: appConfig.providers,
+      providers: [...appConfig.providers, provideHttpClientTesting()],
     }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
   });
+
+  afterEach(() => http.verify());
 
   it('should create the app', () => {
     const fixture = TestBed.createComponent(App);
@@ -20,6 +36,8 @@ describe('App', () => {
 
   it('renders a shipment after the add button dispatches an action', () => {
     const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    http.expectOne('/api/shipments').flush({ items: [], total: 0 });
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
     const addButton = compiled.querySelector<HTMLButtonElement>('button')!;
@@ -43,6 +61,21 @@ describe('App', () => {
     await router.navigateByUrl('/?status=DELIVERED&source=demo');
     fixture.detectChanges();
     expect(compiled.querySelector('[aria-pressed="true"]')?.textContent?.trim()).toBe('Delivered');
+    expect(compiled.querySelector('.shipments-list')?.textContent).toContain('Loading shipments');
+
+    const inTransit: Shipment = {
+      ...delivered,
+      id: 'shipment-3',
+      trackingNumber: 'SHP-2103',
+      status: 'IN_TRANSIT',
+    };
+    http.expectOne({ method: 'GET', url: '/api/shipments' }).flush({
+      items: [delivered, inTransit],
+      total: 2,
+    });
+    fixture.detectChanges();
+    expect(compiled.querySelector('.shipments-list')?.textContent).toContain('SHP-2102');
+    expect(compiled.querySelector('.shipments-list')?.textContent).not.toContain('SHP-2103');
 
     const allButton = compiled.querySelector<HTMLButtonElement>('.shipment-filters button')!;
     allButton.click();
@@ -51,5 +84,6 @@ describe('App', () => {
 
     expect(router.url).toBe('/?source=demo');
     expect(allButton.getAttribute('aria-pressed')).toBe('true');
+    expect(compiled.querySelector('.shipments-list')?.textContent).toContain('SHP-2103');
   });
 });
