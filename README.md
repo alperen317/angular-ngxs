@@ -150,6 +150,19 @@ and manual retries load the current selection.
 `LoadShipments` action arrives, so a previous response cannot replace
 the latest list.
 
+## Step 17: Search shipments on the server
+
+`GET /api/shipments` accepts an optional `q` parameter. It matches part of
+a tracking number or destination city without case sensitivity. Leading and
+trailing whitespace is ignored. If a status is also supplied, shipments must
+match both filters. `total` is the count after filtering.
+
+```sh
+curl "http://127.0.0.1:3001/api/shipments?q=ankara"
+curl "http://127.0.0.1:3001/api/shipments?q=SHP-2102"
+curl "http://127.0.0.1:3001/api/shipments?q=ankara&status=DELIVERED"
+```
+
 ## Verification
 
 ```sh

@@ -1,4 +1,4 @@
-import { Controller, Get, ParseEnumPipe, Query } from '@nestjs/common';
+import { BadRequestException, Controller, Get, ParseEnumPipe, Query } from '@nestjs/common';
 
 import { shipmentStatuses, type ShipmentStatus, type ShipmentsListResponse } from './shipment.model';
 import { ShipmentsService } from './shipments.service';
@@ -9,9 +9,14 @@ export class ShipmentsController {
 
   @Get()
   list(
+    @Query('q') query: unknown,
     @Query('status', new ParseEnumPipe(shipmentStatuses, { optional: true }))
     status?: ShipmentStatus,
   ): ShipmentsListResponse {
-    return this.shipments.list(status);
+    if (query !== undefined && typeof query !== 'string') {
+      throw new BadRequestException('The q parameter must be a single string.');
+    }
+
+    return this.shipments.list(status, query);
   }
 }

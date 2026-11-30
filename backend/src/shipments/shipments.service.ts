@@ -39,9 +39,16 @@ const sampleShipments: readonly Shipment[] = [
 
 @Injectable()
 export class ShipmentsService {
-  list(status?: ShipmentStatus): ShipmentsListResponse {
-    const items =
-      status === undefined ? sampleShipments : sampleShipments.filter((item) => item.status === status);
+  list(status?: ShipmentStatus, query?: string): ShipmentsListResponse {
+    const search = query?.trim().toLowerCase() ?? '';
+    const items = sampleShipments.filter(
+      (item) =>
+        (status === undefined || item.status === status) &&
+        (search === '' ||
+          item.trackingNumber.toLowerCase().includes(search) ||
+          item.destinationCity.toLowerCase().includes(search)),
+    );
+
     return { items, total: items.length };
   }
 }
