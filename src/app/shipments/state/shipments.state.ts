@@ -60,10 +60,10 @@ export class ShipmentsState {
   @Action(LoadShipments, { cancelUncompleted: true })
   loadShipments(
     ctx: StateContext<ShipmentsStateModel>,
-    { status }: LoadShipments,
+    { status, query }: LoadShipments,
   ): Observable<readonly Shipment[]> {
     ctx.patchState({ loadStatus: 'loading' });
-    return this.service.list(status).pipe(
+    return this.service.list(status, query).pipe(
       tap({
         next: (items) => ctx.patchState({ items, loadStatus: 'success' }),
         error: () => ctx.patchState({ loadStatus: 'error' }),

@@ -163,6 +163,19 @@ curl "http://127.0.0.1:3001/api/shipments?q=SHP-2102"
 curl "http://127.0.0.1:3001/api/shipments?q=ankara&status=DELIVERED"
 ```
 
+## Step 18: Search shipments from Angular
+
+Use the search field to find a tracking number or destination city. After
+300 ms without typing, the form writes its trimmed value to the URL as `q`.
+The current `status` stays in the URL. For example, choosing **In transit**
+and typing `ankara` sends `GET /api/shipments?status=IN_TRANSIT&q=ankara`.
+Clearing the field removes `q`. Opening a shared URL restores the input and
+loads its results.
+
+The form control holds the text while you type. The URL holds the submitted
+query. The router dispatches `LoadShipments` and NGXS cancels an older
+request if it is still running.
+
 ## Verification
 
 ```sh

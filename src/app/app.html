@@ -3,7 +3,8 @@
     <h1>Shipments</h1>
     <div class="shipment-controls">
       <button mat-stroked-button type="button"
-        [disabled]="sampleAdded() || loadStatus() === 'loading'" (click)="addSampleShipment()">
+        [disabled]="sampleAdded() || loadStatus() === 'loading' || !!searchControl.value.trim()"
+        (click)="addSampleShipment()">
         Add sample shipment
       </button>
       <button mat-flat-button type="button"
@@ -12,6 +13,12 @@
       </button>
     </div>
   </header>
+
+  <mat-form-field appearance="outline" class="shipment-search">
+    <mat-label>Search shipments</mat-label>
+    <input matInput type="search" placeholder="Tracking number or destination city"
+      [formControl]="searchControl" />
+  </mat-form-field>
 
   <div class="shipment-filters" role="group" aria-label="Filter shipments by status">
     <button mat-stroked-button type="button"
@@ -43,8 +50,8 @@
           </li>
         }
       </ul>
-    } @else if (loadStatus() !== 'loading' && shipments().length) {
-      <p>No shipments match this filter.</p>
+    } @else if (loadStatus() === 'success' && (selectedStatus() !== null || searchControl.value.trim())) {
+      <p>No shipments match your search or filters.</p>
     } @else if (loadStatus() !== 'loading' && loadStatus() !== 'error') {
       <p>No shipments yet.</p>
     }

@@ -13,8 +13,14 @@ interface ShipmentsListResponse {
 export class ShipmentsService {
   private readonly http = inject(HttpClient);
 
-  list(status: ShipmentStatus | null): Observable<readonly Shipment[]> {
-    const params = status === null ? undefined : { status };
+  list(status: ShipmentStatus | null, query: string): Observable<readonly Shipment[]> {
+    const params: Record<string, string> = {};
+    if (status !== null) {
+      params['status'] = status;
+    }
+    if (query !== '') {
+      params['q'] = query;
+    }
 
     return this.http
       .get<ShipmentsListResponse>('/api/shipments', { params })

@@ -15,5 +15,8 @@ export class SetStatusFilter {
 export class LoadShipments {
   static readonly type = '[Shipments] Load Shipments';
 
-  constructor(public readonly status: ShipmentStatus | null) {}
+  constructor(
+    public readonly status: ShipmentStatus | null,
+    public readonly query = '',
+  ) {}
 }

@@ -88,15 +88,15 @@ describe('LoadShipments', () => {
 
   it('cancels the previous load and stores only the latest filtered result', () => {
     store.dispatch(new SetStatusFilter('DELIVERED'));
-    store.dispatch(new LoadShipments('DELIVERED'));
-    const previous = http.expectOne({ method: 'GET', url: '/api/shipments?status=DELIVERED' });
+    store.dispatch(new LoadShipments('DELIVERED', 'bursa'));
+    const previous = http.expectOne({ method: 'GET', url: '/api/shipments?status=DELIVERED&q=bursa' });
 
     store.dispatch(new SetStatusFilter('IN_TRANSIT'));
-    store.dispatch(new LoadShipments('IN_TRANSIT'));
+    store.dispatch(new LoadShipments('IN_TRANSIT', 'ankara'));
 
     expect(previous.cancelled).toBeTrue();
     expect(store.selectSnapshot(ShipmentsState.loadStatus)).toBe('loading');
-    const request = http.expectOne({ method: 'GET', url: '/api/shipments?status=IN_TRANSIT' });
+    const request = http.expectOne({ method: 'GET', url: '/api/shipments?status=IN_TRANSIT&q=ankara' });
     request.flush({ items: [shipment], total: 1 });
 
     expect(store.selectSnapshot(ShipmentsState.loadStatus)).toBe('success');

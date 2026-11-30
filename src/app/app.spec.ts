@@ -1,5 +1,5 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
 import { App } from './app';
@@ -92,4 +92,29 @@ describe('App', () => {
     fixture.detectChanges();
     expect(compiled.querySelector('.shipments-list')?.textContent).toContain('SHP-2103');
   });
+
+  it('debounces typing and combines the final query with the selected status', fakeAsync(() => {
+    const fixture = TestBed.createComponent(App);
+    const router = TestBed.inject(Router);
+    void router.navigateByUrl('/?status=IN_TRANSIT');
+    tick();
+    http.expectOne('/api/shipments?status=IN_TRANSIT').flush({ items: [], total: 0 });
+    fixture.detectChanges();
+
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[type="search"]',
+    )!;
+    input.value = 'an';
+    input.dispatchEvent(new Event('input'));
+    tick(150);
+    input.value = 'ankara';
+    input.dispatchEvent(new Event('input'));
+    tick(299);
+
+    http.expectNone((request) => request.url === '/api/shipments');
+    tick(1);
+
+    expect(router.url).toBe('/?status=IN_TRANSIT&q=ankara');
+    http.expectOne('/api/shipments?status=IN_TRANSIT&q=ankara').flush({ items: [], total: 0 });
+  }));
 });
