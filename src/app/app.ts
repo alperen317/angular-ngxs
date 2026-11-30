@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { RouterOutlet } from '@angular/router';
+import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
 import { Store } from '@ngxs/store';
 
 import type { Shipment, ShipmentStatus } from './shipments/shipment.model';
@@ -39,6 +40,8 @@ const filterStatuses: readonly ShipmentStatus[] = [
 })
 export class App {
   private readonly store = inject(Store);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   protected readonly shipments = this.store.selectSignal(ShipmentsState.items);
   protected readonly visibleShipments = this.store.selectSignal(ShipmentsState.visibleItems);
@@ -50,12 +53,28 @@ export class App {
     this.shipments().some(({ id }) => id === sampleShipment.id),
   );
 
+  constructor() {
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const value = params.get('status');
+      const status = filterStatuses.find((option) => option === value) ?? null;
+
+      if (status !== this.selectedStatus()) {
+        this.store.dispatch(new SetStatusFilter(status));
+      }
+    });
+  }
+
   protected addSampleShipment(): void {
     this.store.dispatch(new AddShipment(sampleShipment));
   }
 
-  protected setStatusFilter(status: ShipmentStatus | null): void {
-    this.store.dispatch(new SetStatusFilter(status));
+  protected updateStatusQuery(status: ShipmentStatus | null): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { status },
+      queryParamsHandling: 'merge',
+      preserveFragment: true,
+    });
   }
 
   protected loadShipments(): void {

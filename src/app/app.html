@@ -15,12 +15,12 @@
 
   <div class="shipment-filters" role="group" aria-label="Filter shipments by status">
     <button mat-stroked-button type="button"
-      [attr.aria-pressed]="selectedStatus() === null" (click)="setStatusFilter(null)">
+      [attr.aria-pressed]="selectedStatus() === null" (click)="updateStatusQuery(null)">
       All
     </button>
     @for (status of filterStatuses; track status) {
       <button mat-stroked-button type="button"
-        [attr.aria-pressed]="selectedStatus() === status" (click)="setStatusFilter(status)">
+        [attr.aria-pressed]="selectedStatus() === status" (click)="updateStatusQuery(status)">
         {{ statusLabels[status] }}
       </button>
     }

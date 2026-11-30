@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+
 import { App } from './app';
 import { appConfig } from './app.config';
 
@@ -31,5 +33,23 @@ describe('App', () => {
 
     expect(compiled.querySelector('li')?.textContent).toContain('SHP-1001');
     expect(addButton.disabled).toBeTrue();
+  });
+
+  it('initializes the filter from the URL and clears only the status parameter', async () => {
+    const fixture = TestBed.createComponent(App);
+    const router = TestBed.inject(Router);
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    await router.navigateByUrl('/?status=DELIVERED&source=demo');
+    fixture.detectChanges();
+    expect(compiled.querySelector('[aria-pressed="true"]')?.textContent?.trim()).toBe('Delivered');
+
+    const allButton = compiled.querySelector<HTMLButtonElement>('.shipment-filters button')!;
+    allButton.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/?source=demo');
+    expect(allButton.getAttribute('aria-pressed')).toBe('true');
   });
 });

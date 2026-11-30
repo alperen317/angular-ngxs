@@ -104,6 +104,17 @@ Angular development URL. The Angular proxy in `src/proxy.conf.json` forwards it
 to NestJS on port `3001`. The list now shows backend records such as
 `SHP-2101`. The frontend reads `items` from the response.
 
+## Step 13: Store the status filter in the URL
+
+Choose **Delivered** to add `?status=DELIVERED` to the Angular URL. The
+filter buttons update the query parameter. The page listens for the change and
+dispatches `SetStatusFilter`. The NGXS selector updates the visible rows.
+
+Refreshing a shared URL restores the selected filter. Click **Load shipments**
+to fetch the records again. **All** clears the status parameter and leaves
+other query parameters in place. An unrecognized status displays all
+shipments.
+
 ## Verification
 
 ```sh
