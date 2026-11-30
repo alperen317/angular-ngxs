@@ -65,7 +65,7 @@ A `null` status means all shipments are shown.
 
 ## Step 9: Load shipments over HTTP
 
-Click **Load shipments** to fetch the fixture in `public/shipments.json`.
+This step introduced **Load shipments** using a local JSON fixture.
 `LoadShipments` returns the HTTP observable so NGXS can track its completion.
 The state moves from `idle` to `loading`, then to `success` or `error`.
 Success replaces the list and preserves the active filter. A failed request
@@ -84,8 +84,7 @@ npm start
 ```
 
 `GET http://127.0.0.1:3001/api/health` returns `{ "status": "ok" }`.
-This checks that the HTTP server is running. The shipment screen still loads
-the public JSON fixture from Step 9.
+This checks that the HTTP server is running.
 
 ## Step 11: Shipments list endpoint
 
@@ -94,6 +93,16 @@ the public JSON fixture from Step 9.
 service, which currently returns four in-memory records covering all statuses.
 Backend tracking numbers start at `SHP-2101`, so the API data is easy to
 distinguish from the Angular fixture during integration.
+
+## Step 12: Connect Angular to the shipments API
+
+Start NestJS as shown in Step 10 and run `npm start` at the repository root in
+a second terminal. Click **Load shipments** in the Angular app.
+
+In the browser's **Network** tab, the request is `GET /api/shipments` on the
+Angular development URL. The Angular proxy in `src/proxy.conf.json` forwards it
+to NestJS on port `3001`. The list now shows backend records such as
+`SHP-2101`. The frontend reads `items` from the response.
 
 ## Verification
 

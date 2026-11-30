@@ -92,8 +92,8 @@ describe('LoadShipments', () => {
     store.dispatch(new LoadShipments());
 
     expect(store.selectSnapshot(ShipmentsState.loadStatus)).toBe('loading');
-    const request = http.expectOne({ method: 'GET', url: 'shipments.json' });
-    request.flush([shipment]);
+    const request = http.expectOne({ method: 'GET', url: '/api/shipments' });
+    request.flush({ items: [shipment], total: 1 });
 
     expect(store.selectSnapshot(ShipmentsState.loadStatus)).toBe('success');
     expect(store.selectSnapshot(ShipmentsState.items)).toEqual([shipment]);
@@ -105,7 +105,7 @@ describe('LoadShipments', () => {
     store.dispatch(new AddShipment(shipment));
     const failure = jasmine.createSpy('failure');
     store.dispatch(new LoadShipments()).subscribe({ error: failure });
-    http.expectOne('shipments.json').flush(null, { status: 503, statusText: 'Unavailable' });
+    http.expectOne('/api/shipments').flush(null, { status: 503, statusText: 'Unavailable' });
 
     expect(failure).toHaveBeenCalledTimes(1);
     expect(store.selectSnapshot(ShipmentsState.loadStatus)).toBe('error');
@@ -113,7 +113,7 @@ describe('LoadShipments', () => {
 
     store.dispatch(new LoadShipments());
     expect(store.selectSnapshot(ShipmentsState.loadStatus)).toBe('loading');
-    http.expectOne('shipments.json').flush([]);
+    http.expectOne('/api/shipments').flush({ items: [], total: 0 });
 
     expect(store.selectSnapshot(ShipmentsState.loadStatus)).toBe('success');
     expect(store.selectSnapshot(ShipmentsState.items)).toEqual([]);
