@@ -87,6 +87,14 @@ npm start
 This checks that the HTTP server is running. The shipment screen still loads
 the public JSON fixture from Step 9.
 
+## Step 11: Shipments list endpoint
+
+`GET http://127.0.0.1:3001/api/shipments` returns a JSON object with
+`items` and `total`. The NestJS controller delegates to the shipments
+service, which currently returns four in-memory records covering all statuses.
+Backend tracking numbers start at `SHP-2101`, so the API data is easy to
+distinguish from the Angular fixture during integration.
+
 ## Verification
 
 ```sh
