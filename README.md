@@ -15,6 +15,12 @@ npm start
 
 The development server runs at `http://localhost:4200` by default.
 
+## Step 2: Angular Material theme
+
+Angular Material and CDK use matching pinned versions. In `src/styles.scss`,
+`mat.theme` generates shared CSS variables for a light Azure palette and standard
+density. The page background and text color use these variables.
+
 ## Verification
 
 ```sh
