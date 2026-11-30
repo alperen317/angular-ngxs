@@ -20,10 +20,14 @@ h1 {
   font: var(--mat-sys-headline-large);
 }
 
+.shipment-controls,
 .shipment-filters {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.shipment-filters {
   margin-block-end: 1rem;
 
   button[aria-pressed='true'] {

@@ -1,0 +1,18 @@
+[
+  {
+    "id": "shipment-2",
+    "trackingNumber": "SHP-1002",
+    "originWarehouseId": "warehouse-1",
+    "destinationCity": "Bursa",
+    "estimatedDeliveryAt": "2026-12-01T12:00:00Z",
+    "status": "DELIVERED"
+  },
+  {
+    "id": "shipment-3",
+    "trackingNumber": "SHP-1003",
+    "originWarehouseId": "warehouse-2",
+    "destinationCity": "Izmir",
+    "estimatedDeliveryAt": "2026-12-02T09:30:00Z",
+    "status": "IN_TRANSIT"
+  }
+]

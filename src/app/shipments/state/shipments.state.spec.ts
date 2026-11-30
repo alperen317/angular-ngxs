@@ -1,8 +1,10 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideStore, Store } from '@ngxs/store';
 
 import type { Shipment } from '../shipment.model';
-import { AddShipment, SetStatusFilter } from './shipments.actions';
+import { AddShipment, LoadShipments, SetStatusFilter } from './shipments.actions';
 import { ShipmentsState } from './shipments.state';
 
 const shipment: Shipment = {
@@ -17,7 +19,7 @@ const shipment: Shipment = {
 describe('ShipmentsState.items', () => {
   it('exposes the initial list and updates when the store changes', () => {
     TestBed.configureTestingModule({
-      providers: [provideStore([ShipmentsState])],
+      providers: [provideHttpClient(), provideStore([ShipmentsState])],
     });
     const store = TestBed.inject(Store);
     const items = store.selectSignal(ShipmentsState.items);
@@ -25,7 +27,10 @@ describe('ShipmentsState.items', () => {
     expect(store.selectSnapshot(ShipmentsState.items)).toEqual([]);
     expect(items()).toEqual([]);
 
-    store.reset({ ...store.snapshot(), shipments: { items: [shipment], selectedStatus: null } });
+    store.reset({
+      ...store.snapshot(),
+      shipments: { items: [shipment], selectedStatus: null, loadStatus: 'idle' },
+    });
 
     expect(items()).toEqual([shipment]);
   });
@@ -34,7 +39,7 @@ describe('ShipmentsState.items', () => {
 describe('SetStatusFilter', () => {
   it('filters the visible list while preserving the original items', () => {
     TestBed.configureTestingModule({
-      providers: [provideStore([ShipmentsState])],
+      providers: [provideHttpClient(), provideStore([ShipmentsState])],
     });
     const store = TestBed.inject(Store);
     const delivered: Shipment = { ...shipment, id: 'shipment-2', status: 'DELIVERED' };
@@ -54,7 +59,7 @@ describe('SetStatusFilter', () => {
 describe('AddShipment', () => {
   it('appends a shipment once without mutating the previous list', () => {
     TestBed.configureTestingModule({
-      providers: [provideStore([ShipmentsState])],
+      providers: [provideHttpClient(), provideStore([ShipmentsState])],
     });
     const store = TestBed.inject(Store);
     const initialItems = store.selectSnapshot(ShipmentsState.items);
@@ -64,5 +69,53 @@ describe('AddShipment', () => {
 
     expect(initialItems).toEqual([]);
     expect(store.selectSnapshot(ShipmentsState.items)).toEqual([shipment]);
+  });
+});
+
+describe('LoadShipments', () => {
+  let store: Store;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideStore([ShipmentsState])],
+    });
+    store = TestBed.inject(Store);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('tracks a pending request and replaces the items when it succeeds', () => {
+    store.dispatch(new SetStatusFilter('DELIVERED'));
+    store.dispatch(new LoadShipments());
+    store.dispatch(new LoadShipments());
+
+    expect(store.selectSnapshot(ShipmentsState.loadStatus)).toBe('loading');
+    const request = http.expectOne({ method: 'GET', url: 'shipments.json' });
+    request.flush([shipment]);
+
+    expect(store.selectSnapshot(ShipmentsState.loadStatus)).toBe('success');
+    expect(store.selectSnapshot(ShipmentsState.items)).toEqual([shipment]);
+    expect(store.selectSnapshot(ShipmentsState.selectedStatus)).toBe('DELIVERED');
+    expect(store.selectSnapshot(ShipmentsState.visibleItems)).toEqual([]);
+  });
+
+  it('preserves the previous items when loading fails and allows a retry', () => {
+    store.dispatch(new AddShipment(shipment));
+    const failure = jasmine.createSpy('failure');
+    store.dispatch(new LoadShipments()).subscribe({ error: failure });
+    http.expectOne('shipments.json').flush(null, { status: 503, statusText: 'Unavailable' });
+
+    expect(failure).toHaveBeenCalledTimes(1);
+    expect(store.selectSnapshot(ShipmentsState.loadStatus)).toBe('error');
+    expect(store.selectSnapshot(ShipmentsState.items)).toEqual([shipment]);
+
+    store.dispatch(new LoadShipments());
+    expect(store.selectSnapshot(ShipmentsState.loadStatus)).toBe('loading');
+    http.expectOne('shipments.json').flush([]);
+
+    expect(store.selectSnapshot(ShipmentsState.loadStatus)).toBe('success');
+    expect(store.selectSnapshot(ShipmentsState.items)).toEqual([]);
   });
 });

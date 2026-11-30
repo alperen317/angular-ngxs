@@ -63,6 +63,15 @@ Choose **In transit** or **All** to bring the sample back. In Redux DevTools,
 `ShipmentsState.visibleItems` derives the visible list from the original items.
 A `null` status means all shipments are shown.
 
+## Step 9: Load shipments over HTTP
+
+Click **Load shipments** to fetch the fixture in `public/shipments.json`.
+`LoadShipments` returns the HTTP observable so NGXS can track its completion.
+The state moves from `idle` to `loading`, then to `success` or `error`.
+Success replaces the list and preserves the active filter. A failed request
+keeps the previous list and enables **Retry loading**. Redux DevTools shows
+the resulting state when the action settles.
+
 ## Verification
 
 ```sh

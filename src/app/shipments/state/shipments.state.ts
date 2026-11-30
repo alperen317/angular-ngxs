@@ -1,20 +1,27 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { Action, Selector, State, type StateContext } from '@ngxs/store';
+import { type Observable, tap } from 'rxjs';
 
+import { ShipmentsService } from '../data-access/shipments.service';
 import type { Shipment, ShipmentStatus } from '../shipment.model';
-import { AddShipment, SetStatusFilter } from './shipments.actions';
+import { AddShipment, LoadShipments, SetStatusFilter } from './shipments.actions';
+
+type LoadStatus = 'idle' | 'loading' | 'success' | 'error';
 
 interface ShipmentsStateModel {
   readonly items: readonly Shipment[];
   readonly selectedStatus: ShipmentStatus | null;
+  readonly loadStatus: LoadStatus;
 }
 
 @State<ShipmentsStateModel>({
   name: 'shipments',
-  defaults: { items: [], selectedStatus: null },
+  defaults: { items: [], selectedStatus: null, loadStatus: 'idle' },
 })
 @Injectable()
 export class ShipmentsState {
+  private readonly service = inject(ShipmentsService);
+
   @Selector()
   static items(state: ShipmentsStateModel): readonly Shipment[] {
     return state.items;
@@ -23,6 +30,11 @@ export class ShipmentsState {
   @Selector()
   static selectedStatus(state: ShipmentsStateModel): ShipmentStatus | null {
     return state.selectedStatus;
+  }
+
+  @Selector()
+  static loadStatus(state: ShipmentsStateModel): LoadStatus {
+    return state.loadStatus;
   }
 
   @Selector()
@@ -43,5 +55,20 @@ export class ShipmentsState {
   @Action(SetStatusFilter)
   setStatusFilter(ctx: StateContext<ShipmentsStateModel>, { status }: SetStatusFilter): void {
     ctx.patchState({ selectedStatus: status });
+  }
+
+  @Action(LoadShipments)
+  loadShipments(ctx: StateContext<ShipmentsStateModel>): Observable<readonly Shipment[]> | void {
+    if (ctx.getState().loadStatus === 'loading') {
+      return;
+    }
+
+    ctx.patchState({ loadStatus: 'loading' });
+    return this.service.list().pipe(
+      tap({
+        next: (items) => ctx.patchState({ items, loadStatus: 'success' }),
+        error: () => ctx.patchState({ loadStatus: 'error' }),
+      }),
+    );
   }
 }

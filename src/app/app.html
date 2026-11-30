@@ -1,9 +1,16 @@
 <main class="shipments">
   <header class="shipments-header">
     <h1>Shipments</h1>
-    <button mat-flat-button type="button" [disabled]="sampleAdded()" (click)="addSampleShipment()">
-      Add sample shipment
-    </button>
+    <div class="shipment-controls">
+      <button mat-stroked-button type="button"
+        [disabled]="sampleAdded() || loadStatus() === 'loading'" (click)="addSampleShipment()">
+        Add sample shipment
+      </button>
+      <button mat-flat-button type="button"
+        [disabled]="loadStatus() === 'loading'" (click)="loadShipments()">
+        {{ loadStatus() === 'error' ? 'Retry loading' : 'Load shipments' }}
+      </button>
+    </div>
   </header>
 
   <div class="shipment-filters" role="group" aria-label="Filter shipments by status">
@@ -20,6 +27,12 @@
   </div>
 
   <section class="shipments-list" aria-label="Shipment list" aria-live="polite">
+    @if (loadStatus() === 'loading') {
+      <p>Loading shipments...</p>
+    } @else if (loadStatus() === 'error') {
+      <p>Shipments could not be loaded. Try again.</p>
+    }
+
     @if (visibleShipments().length) {
       <ul aria-label="Shipments">
         @for (shipment of visibleShipments(); track shipment.id) {
@@ -30,9 +43,9 @@
           </li>
         }
       </ul>
-    } @else if (shipments().length) {
+    } @else if (loadStatus() !== 'loading' && shipments().length) {
       <p>No shipments match this filter.</p>
-    } @else {
+    } @else if (loadStatus() !== 'loading' && loadStatus() !== 'error') {
       <p>No shipments yet.</p>
     }
   </section>

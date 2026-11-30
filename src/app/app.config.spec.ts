@@ -8,7 +8,7 @@ describe('Application store', () => {
     TestBed.configureTestingModule({ providers: appConfig.providers });
 
     expect(TestBed.inject(Store).snapshot()).toEqual({
-      shipments: { items: [], selectedStatus: null },
+      shipments: { items: [], selectedStatus: null, loadStatus: 'idle' },
     });
   });
 });

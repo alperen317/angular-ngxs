@@ -4,7 +4,7 @@ import { RouterOutlet } from '@angular/router';
 import { Store } from '@ngxs/store';
 
 import type { Shipment, ShipmentStatus } from './shipments/shipment.model';
-import { AddShipment, SetStatusFilter } from './shipments/state/shipments.actions';
+import { AddShipment, LoadShipments, SetStatusFilter } from './shipments/state/shipments.actions';
 import { ShipmentsState } from './shipments/state/shipments.state';
 
 const sampleShipment: Shipment = {
@@ -43,6 +43,7 @@ export class App {
   protected readonly shipments = this.store.selectSignal(ShipmentsState.items);
   protected readonly visibleShipments = this.store.selectSignal(ShipmentsState.visibleItems);
   protected readonly selectedStatus = this.store.selectSignal(ShipmentsState.selectedStatus);
+  protected readonly loadStatus = this.store.selectSignal(ShipmentsState.loadStatus);
   protected readonly statusLabels = statusLabels;
   protected readonly filterStatuses = filterStatuses;
   protected readonly sampleAdded = computed(() =>
@@ -55,5 +56,12 @@ export class App {
 
   protected setStatusFilter(status: ShipmentStatus | null): void {
     this.store.dispatch(new SetStatusFilter(status));
+  }
+
+  protected loadShipments(): void {
+    this.store.dispatch(new LoadShipments()).subscribe({
+      // The action records the error for the template before notifying callers.
+      error: () => {},
+    });
   }
 }
