@@ -86,32 +86,36 @@ describe('LoadShipments', () => {
 
   afterEach(() => http.verify());
 
-  it('tracks a pending request and replaces the items when it succeeds', () => {
+  it('cancels the previous load and stores only the latest filtered result', () => {
     store.dispatch(new SetStatusFilter('DELIVERED'));
-    store.dispatch(new LoadShipments());
-    store.dispatch(new LoadShipments());
+    store.dispatch(new LoadShipments('DELIVERED'));
+    const previous = http.expectOne({ method: 'GET', url: '/api/shipments?status=DELIVERED' });
 
+    store.dispatch(new SetStatusFilter('IN_TRANSIT'));
+    store.dispatch(new LoadShipments('IN_TRANSIT'));
+
+    expect(previous.cancelled).toBeTrue();
     expect(store.selectSnapshot(ShipmentsState.loadStatus)).toBe('loading');
-    const request = http.expectOne({ method: 'GET', url: '/api/shipments' });
+    const request = http.expectOne({ method: 'GET', url: '/api/shipments?status=IN_TRANSIT' });
     request.flush({ items: [shipment], total: 1 });
 
     expect(store.selectSnapshot(ShipmentsState.loadStatus)).toBe('success');
     expect(store.selectSnapshot(ShipmentsState.items)).toEqual([shipment]);
-    expect(store.selectSnapshot(ShipmentsState.selectedStatus)).toBe('DELIVERED');
-    expect(store.selectSnapshot(ShipmentsState.visibleItems)).toEqual([]);
+    expect(store.selectSnapshot(ShipmentsState.selectedStatus)).toBe('IN_TRANSIT');
+    expect(store.selectSnapshot(ShipmentsState.visibleItems)).toEqual([shipment]);
   });
 
   it('preserves the previous items when loading fails and allows a retry', () => {
     store.dispatch(new AddShipment(shipment));
     const failure = jasmine.createSpy('failure');
-    store.dispatch(new LoadShipments()).subscribe({ error: failure });
+    store.dispatch(new LoadShipments(null)).subscribe({ error: failure });
     http.expectOne('/api/shipments').flush(null, { status: 503, statusText: 'Unavailable' });
 
     expect(failure).toHaveBeenCalledTimes(1);
     expect(store.selectSnapshot(ShipmentsState.loadStatus)).toBe('error');
     expect(store.selectSnapshot(ShipmentsState.items)).toEqual([shipment]);
 
-    store.dispatch(new LoadShipments());
+    store.dispatch(new LoadShipments(null));
     expect(store.selectSnapshot(ShipmentsState.loadStatus)).toBe('loading');
     http.expectOne('/api/shipments').flush({ items: [], total: 0 });
 

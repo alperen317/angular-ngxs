@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject, type OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { Store } from '@ngxs/store';
+import { distinctUntilChanged, filter, map } from 'rxjs';
 
 import type { Shipment, ShipmentStatus } from './shipments/shipment.model';
 import { AddShipment, LoadShipments, SetStatusFilter } from './shipments/state/shipments.actions';
@@ -38,7 +39,7 @@ const filterStatuses: readonly ShipmentStatus[] = [
   styleUrl: './app.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class App implements OnInit {
+export class App {
   private readonly store = inject(Store);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -54,18 +55,21 @@ export class App implements OnInit {
   );
 
   constructor() {
-    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
-      const value = params.get('status');
-      const status = filterStatuses.find((option) => option === value) ?? null;
+    this.router.events
+      .pipe(
+        filter((event) => event instanceof NavigationEnd),
+        map(() => this.route.snapshot.queryParamMap.get('status')),
+        map((value) => filterStatuses.find((option) => option === value) ?? null),
+        distinctUntilChanged(),
+        takeUntilDestroyed(),
+      )
+      .subscribe((status) => {
+        if (status !== this.selectedStatus()) {
+          this.store.dispatch(new SetStatusFilter(status));
+        }
 
-      if (status !== this.selectedStatus()) {
-        this.store.dispatch(new SetStatusFilter(status));
-      }
-    });
-  }
-
-  ngOnInit(): void {
-    this.loadShipments();
+        this.loadShipments(status);
+      });
   }
 
   protected addSampleShipment(): void {
@@ -81,8 +85,8 @@ export class App implements OnInit {
     });
   }
 
-  protected loadShipments(): void {
-    this.store.dispatch(new LoadShipments()).subscribe({
+  protected loadShipments(status = this.selectedStatus()): void {
+    this.store.dispatch(new LoadShipments(status)).subscribe({
       // The action records the error for the template before notifying callers.
       error: () => {},
     });

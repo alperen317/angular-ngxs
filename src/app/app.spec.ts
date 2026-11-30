@@ -34,8 +34,9 @@ describe('App', () => {
     expect(app).toBeTruthy();
   });
 
-  it('renders a shipment after the add button dispatches an action', () => {
+  it('renders a shipment after the add button dispatches an action', async () => {
     const fixture = TestBed.createComponent(App);
+    await TestBed.inject(Router).navigateByUrl('/');
     fixture.detectChanges();
     http.expectOne('/api/shipments').flush({ items: [], total: 0 });
     fixture.detectChanges();
@@ -69,9 +70,9 @@ describe('App', () => {
       trackingNumber: 'SHP-2103',
       status: 'IN_TRANSIT',
     };
-    http.expectOne({ method: 'GET', url: '/api/shipments' }).flush({
-      items: [delivered, inTransit],
-      total: 2,
+    http.expectOne({ method: 'GET', url: '/api/shipments?status=DELIVERED' }).flush({
+      items: [delivered],
+      total: 1,
     });
     fixture.detectChanges();
     expect(compiled.querySelector('.shipments-list')?.textContent).toContain('SHP-2102');
@@ -84,6 +85,11 @@ describe('App', () => {
 
     expect(router.url).toBe('/?source=demo');
     expect(allButton.getAttribute('aria-pressed')).toBe('true');
+    http.expectOne({ method: 'GET', url: '/api/shipments' }).flush({
+      items: [delivered, inTransit],
+      total: 2,
+    });
+    fixture.detectChanges();
     expect(compiled.querySelector('.shipments-list')?.textContent).toContain('SHP-2103');
   });
 });

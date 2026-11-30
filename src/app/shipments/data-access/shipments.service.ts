@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, type Observable } from 'rxjs';
 
-import type { Shipment } from '../shipment.model';
+import type { Shipment, ShipmentStatus } from '../shipment.model';
 
 interface ShipmentsListResponse {
   readonly items: readonly Shipment[];
@@ -13,9 +13,11 @@ interface ShipmentsListResponse {
 export class ShipmentsService {
   private readonly http = inject(HttpClient);
 
-  list(): Observable<readonly Shipment[]> {
-    return this.http.get<ShipmentsListResponse>('/api/shipments').pipe(
-      map(({ items }) => items),
-    );
+  list(status: ShipmentStatus | null): Observable<readonly Shipment[]> {
+    const params = status === null ? undefined : { status };
+
+    return this.http
+      .get<ShipmentsListResponse>('/api/shipments', { params })
+      .pipe(map(({ items }) => items));
   }
 }

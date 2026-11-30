@@ -138,6 +138,18 @@ curl "http://127.0.0.1:3001/api/shipments?status=DELIVERED"
 
 At this step, Angular still filters the full response in the store selector.
 
+## Step 16: Send the URL filter to the API
+
+Open `/?status=IN_TRANSIT` or click **In transit**. In the browser's
+**Network** tab, the request is `GET /api/shipments?status=IN_TRANSIT`.
+**All** sends a request without `status`. Filter changes, browser history,
+and manual retries load the current selection.
+
+`LoadShipments` carries the requested status and passes it to
+`ShipmentsService`. NGXS cancels an unfinished list request when a new
+`LoadShipments` action arrives, so a previous response cannot replace
+the latest list.
+
 ## Verification
 
 ```sh
