@@ -72,6 +72,21 @@ Success replaces the list and preserves the active filter. A failed request
 keeps the previous list and enables **Retry loading**. Redux DevTools shows
 the resulting state when the action settles.
 
+## Step 10: NestJS backend
+
+The backend is a separate Node.js package in `backend/`. Run it in its own
+terminal:
+
+```sh
+cd backend
+npm ci
+npm start
+```
+
+`GET http://127.0.0.1:3001/api/health` returns `{ "status": "ok" }`.
+This checks that the HTTP server is running. The shipment screen still loads
+the public JSON fixture from Step 9.
+
 ## Verification
 
 ```sh
