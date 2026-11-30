@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-import type { Shipment, ShipmentsListResponse } from './shipment.model';
+import type { Shipment, ShipmentStatus, ShipmentsListResponse } from './shipment.model';
 
 const sampleShipments: readonly Shipment[] = [
   {
@@ -39,7 +39,9 @@ const sampleShipments: readonly Shipment[] = [
 
 @Injectable()
 export class ShipmentsService {
-  list(): ShipmentsListResponse {
-    return { items: sampleShipments, total: sampleShipments.length };
+  list(status?: ShipmentStatus): ShipmentsListResponse {
+    const items =
+      status === undefined ? sampleShipments : sampleShipments.filter((item) => item.status === status);
+    return { items, total: items.length };
   }
 }

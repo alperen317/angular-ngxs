@@ -125,6 +125,19 @@ In Redux DevTools, `@@INIT` shows the registered defaults. Select
 `[Shipments] Set Status Filter` for the filter restored from the URL and
 `[Shipments] Load Shipments` for the result of the startup request.
 
+## Step 15: Filter shipments on the server
+
+`GET /api/shipments` accepts one optional `status` value:
+`PREPARING`, `IN_TRANSIT`, `DELAYED`, or `DELIVERED`. When the parameter is
+omitted, the API returns all shipments. A recognized value filters both
+`items` and `total`. Invalid or repeated values return HTTP 400.
+
+```sh
+curl "http://127.0.0.1:3001/api/shipments?status=DELIVERED"
+```
+
+At this step, Angular still filters the full response in the store selector.
+
 ## Verification
 
 ```sh

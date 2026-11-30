@@ -1,4 +1,11 @@
-export type ShipmentStatus = 'PREPARING' | 'IN_TRANSIT' | 'DELAYED' | 'DELIVERED';
+export const shipmentStatuses = {
+  PREPARING: 'PREPARING',
+  IN_TRANSIT: 'IN_TRANSIT',
+  DELAYED: 'DELAYED',
+  DELIVERED: 'DELIVERED',
+} as const;
+
+export type ShipmentStatus = (typeof shipmentStatuses)[keyof typeof shipmentStatuses];
 
 export interface Shipment {
   readonly id: string;
