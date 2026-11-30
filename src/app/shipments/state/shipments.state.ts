@@ -3,20 +3,21 @@ import { Action, Selector, State, type StateContext } from '@ngxs/store';
 import { type Observable, tap } from 'rxjs';
 
 import { ShipmentsService } from '../data-access/shipments.service';
-import type { Shipment, ShipmentStatus } from '../shipment.model';
+import type { Shipment, ShipmentStatus, ShipmentsListResponse } from '../shipment.model';
 import { AddShipment, LoadShipments, SetStatusFilter } from './shipments.actions';
 
 type LoadStatus = 'idle' | 'loading' | 'success' | 'error';
 
 interface ShipmentsStateModel {
   readonly items: readonly Shipment[];
+  readonly total: number;
   readonly selectedStatus: ShipmentStatus | null;
   readonly loadStatus: LoadStatus;
 }
 
 @State<ShipmentsStateModel>({
   name: 'shipments',
-  defaults: { items: [], selectedStatus: null, loadStatus: 'idle' },
+  defaults: { items: [], total: 0, selectedStatus: null, loadStatus: 'idle' },
 })
 @Injectable()
 export class ShipmentsState {
@@ -25,6 +26,11 @@ export class ShipmentsState {
   @Selector()
   static items(state: ShipmentsStateModel): readonly Shipment[] {
     return state.items;
+  }
+
+  @Selector()
+  static total(state: ShipmentsStateModel): number {
+    return state.total;
   }
 
   @Selector()
@@ -60,12 +66,12 @@ export class ShipmentsState {
   @Action(LoadShipments, { cancelUncompleted: true })
   loadShipments(
     ctx: StateContext<ShipmentsStateModel>,
-    { status, query }: LoadShipments,
-  ): Observable<readonly Shipment[]> {
+    { status, query, page, pageSize }: LoadShipments,
+  ): Observable<ShipmentsListResponse> {
     ctx.patchState({ loadStatus: 'loading' });
-    return this.service.list(status, query).pipe(
+    return this.service.list(status, query, page, pageSize).pipe(
       tap({
-        next: (items) => ctx.patchState({ items, loadStatus: 'success' }),
+        next: ({ items, total }) => ctx.patchState({ items, total, loadStatus: 'success' }),
         error: () => ctx.patchState({ loadStatus: 'error' }),
       }),
     );

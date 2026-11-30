@@ -1,5 +1,7 @@
 export type ShipmentStatus = 'PREPARING' | 'IN_TRANSIT' | 'DELAYED' | 'DELIVERED';
 
+export const DEFAULT_SHIPMENT_PAGE_SIZE = 10;
+
 export interface Shipment {
   readonly id: string;
   readonly trackingNumber: string;
@@ -7,4 +9,11 @@ export interface Shipment {
   readonly destinationCity: string;
   readonly estimatedDeliveryAt: string;
   readonly status: ShipmentStatus;
+}
+
+export interface ShipmentsListResponse {
+  readonly items: readonly Shipment[];
+  readonly total: number;
+  readonly page: number;
+  readonly pageSize: number;
 }

@@ -117,4 +117,30 @@ describe('App', () => {
     expect(router.url).toBe('/?status=IN_TRANSIT&q=ankara');
     http.expectOne('/api/shipments?status=IN_TRANSIT&q=ankara').flush({ items: [], total: 0 });
   }));
+
+  it('loads the last available page when the URL points beyond the results', async () => {
+    const fixture = TestBed.createComponent(App);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/?page=9&pageSize=2&source=demo');
+    fixture.detectChanges();
+
+    http.expectOne('/api/shipments?page=9&pageSize=2').flush({
+      items: [],
+      total: 4,
+      page: 9,
+      pageSize: 2,
+    });
+    await fixture.whenStable();
+
+    const params = router.parseUrl(router.url).queryParams;
+    expect(params['page']).toBe('2');
+    expect(params['pageSize']).toBe('2');
+    expect(params['source']).toBe('demo');
+    http.expectOne('/api/shipments?page=2&pageSize=2').flush({
+      items: [delivered],
+      total: 4,
+      page: 2,
+      pageSize: 2,
+    });
+  });
 });

@@ -1,19 +1,19 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { map, type Observable } from 'rxjs';
+import type { Observable } from 'rxjs';
 
-import type { Shipment, ShipmentStatus } from '../shipment.model';
-
-interface ShipmentsListResponse {
-  readonly items: readonly Shipment[];
-  readonly total: number;
-}
+import { DEFAULT_SHIPMENT_PAGE_SIZE, type ShipmentStatus, type ShipmentsListResponse } from '../shipment.model';
 
 @Injectable({ providedIn: 'root' })
 export class ShipmentsService {
   private readonly http = inject(HttpClient);
 
-  list(status: ShipmentStatus | null, query: string): Observable<readonly Shipment[]> {
+  list(
+    status: ShipmentStatus | null,
+    query: string,
+    page: number,
+    pageSize: number,
+  ): Observable<ShipmentsListResponse> {
     const params: Record<string, string> = {};
     if (status !== null) {
       params['status'] = status;
@@ -21,9 +21,13 @@ export class ShipmentsService {
     if (query !== '') {
       params['q'] = query;
     }
+    if (page !== 1) {
+      params['page'] = String(page);
+    }
+    if (pageSize !== DEFAULT_SHIPMENT_PAGE_SIZE) {
+      params['pageSize'] = String(pageSize);
+    }
 
-    return this.http
-      .get<ShipmentsListResponse>('/api/shipments', { params })
-      .pipe(map(({ items }) => items));
+    return this.http.get<ShipmentsListResponse>('/api/shipments', { params });
   }
 }

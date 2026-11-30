@@ -3,7 +3,8 @@
     <h1>Shipments</h1>
     <div class="shipment-controls">
       <button mat-stroked-button type="button"
-        [disabled]="sampleAdded() || loadStatus() === 'loading' || !!searchControl.value.trim()"
+        [disabled]="sampleAdded() || loadStatus() === 'loading' ||
+          !!searchControl.value.trim() || pagination().page !== 1"
         (click)="addSampleShipment()">
         Add sample shipment
       </button>
@@ -56,5 +57,15 @@
       <p>No shipments yet.</p>
     }
   </section>
+  @defer (when loadStatus() === 'success') {
+    <mat-paginator
+      aria-label="Shipments pagination"
+      [length]="total()"
+      [pageIndex]="pagination().page - 1"
+      [pageSize]="pagination().pageSize"
+      [pageSizeOptions]="pageSizeOptions"
+      (page)="onPageChange($event)"
+    />
+  }
 </main>
 <router-outlet />

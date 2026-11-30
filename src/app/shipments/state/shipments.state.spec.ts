@@ -29,7 +29,7 @@ describe('ShipmentsState.items', () => {
 
     store.reset({
       ...store.snapshot(),
-      shipments: { items: [shipment], selectedStatus: null, loadStatus: 'idle' },
+      shipments: { items: [shipment], total: 1, selectedStatus: null, loadStatus: 'idle' },
     });
 
     expect(items()).toEqual([shipment]);
@@ -92,15 +92,19 @@ describe('LoadShipments', () => {
     const previous = http.expectOne({ method: 'GET', url: '/api/shipments?status=DELIVERED&q=bursa' });
 
     store.dispatch(new SetStatusFilter('IN_TRANSIT'));
-    store.dispatch(new LoadShipments('IN_TRANSIT', 'ankara'));
+    store.dispatch(new LoadShipments('IN_TRANSIT', 'ankara', 2, 2));
 
     expect(previous.cancelled).toBeTrue();
     expect(store.selectSnapshot(ShipmentsState.loadStatus)).toBe('loading');
-    const request = http.expectOne({ method: 'GET', url: '/api/shipments?status=IN_TRANSIT&q=ankara' });
-    request.flush({ items: [shipment], total: 1 });
+    const request = http.expectOne({
+      method: 'GET',
+      url: '/api/shipments?status=IN_TRANSIT&q=ankara&page=2&pageSize=2',
+    });
+    request.flush({ items: [shipment], total: 3, page: 2, pageSize: 2 });
 
     expect(store.selectSnapshot(ShipmentsState.loadStatus)).toBe('success');
     expect(store.selectSnapshot(ShipmentsState.items)).toEqual([shipment]);
+    expect(store.selectSnapshot(ShipmentsState.total)).toBe(3);
     expect(store.selectSnapshot(ShipmentsState.selectedStatus)).toBe('IN_TRANSIT');
     expect(store.selectSnapshot(ShipmentsState.visibleItems)).toEqual([shipment]);
   });

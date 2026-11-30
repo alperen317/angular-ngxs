@@ -190,6 +190,18 @@ curl "http://127.0.0.1:3001/api/shipments?page=2&pageSize=2"
 A page past the last result returns an empty `items` array and keeps the
 filtered total. Invalid pagination values return HTTP 400.
 
+## Step 20: Connect Angular Material pagination
+
+Open `/?page=2&pageSize=2` to see the second page of the sample data.
+The paginator loads after the first successful response. It updates the URL,
+and NGXS loads the matching page from the API. Its count uses `total` from the
+API response. The **Add sample shipment**
+button still adds a local demo item and does not change the server count.
+
+Search, status changes, and page-size changes go back to page 1. Opening a
+page beyond the last result redirects to the last available page if there
+are matching records.
+
 ## Verification
 
 ```sh

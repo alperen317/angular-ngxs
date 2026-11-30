@@ -1,4 +1,4 @@
-import type { Shipment, ShipmentStatus } from '../shipment.model';
+import { DEFAULT_SHIPMENT_PAGE_SIZE, type Shipment, type ShipmentStatus } from '../shipment.model';
 
 export class AddShipment {
   static readonly type = '[Shipments] Add Shipment';
@@ -18,5 +18,7 @@ export class LoadShipments {
   constructor(
     public readonly status: ShipmentStatus | null,
     public readonly query = '',
+    public readonly page = 1,
+    public readonly pageSize = DEFAULT_SHIPMENT_PAGE_SIZE,
   ) {}
 }
