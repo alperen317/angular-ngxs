@@ -9,6 +9,7 @@ import { withNgxsReduxDevtoolsPlugin } from '@ngxs/devtools-plugin';
 import { provideStore } from '@ngxs/store';
 
 import { routes } from './app.routes';
+import { ShipmentsState } from './shipments/state/shipments.state';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -16,7 +17,7 @@ export const appConfig: ApplicationConfig = {
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),
     provideStore(
-      [],
+      [ShipmentsState],
       { developmentMode: isDevMode() },
       withNgxsReduxDevtoolsPlugin({ name: 'Angular NGXS', disabled: !isDevMode() }),
     ),

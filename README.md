@@ -23,16 +23,22 @@ density. The page background and text color use these variables.
 
 ## Step 3: NGXS root store
 
-In `src/app/app.config.ts`, `provideStore([])` registers the root store with
-Angular. The empty list means no feature state is registered yet. NGXS state
-checks are enabled in development mode.
+The root store was initially registered with `provideStore([])` in
+`src/app/app.config.ts`. NGXS state checks are enabled in development mode.
 
 ## Step 4: Redux DevTools
 
 Install the [Redux DevTools browser extension](https://github.com/reduxjs/redux-devtools/tree/main/extension)
 and open its Redux panel on the development server. Select the **Angular NGXS**
-instance to inspect the initial state and subsequent actions. The store starts
-as an empty object. The connection is disabled in production builds.
+instance to inspect the initial state and subsequent actions. The connection is
+disabled in production builds.
+
+## Step 5: Initial shipments state
+
+`ShipmentsState` is registered with `provideStore([ShipmentsState])`. Its
+`@State` metadata sets the store key to `shipments` and initializes an empty
+list. In Redux DevTools, the **State** tab shows
+`{ "shipments": { "items": [] } }`.
 
 ## Verification
 
