@@ -21,6 +21,12 @@ Angular Material and CDK use matching pinned versions. In `src/styles.scss`,
 `mat.theme` generates shared CSS variables for a light Azure palette and standard
 density. The page background and text color use these variables.
 
+## Step 3: NGXS root store
+
+In `src/app/app.config.ts`, `provideStore([])` registers the root store with
+Angular. The empty list means no feature state is registered yet. NGXS state
+checks are enabled in development mode.
+
 ## Verification
 
 ```sh
