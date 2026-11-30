@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { State } from '@ngxs/store';
+import { Selector, State } from '@ngxs/store';
 
 import type { Shipment } from '../shipment.model';
 
@@ -12,4 +12,9 @@ interface ShipmentsStateModel {
   defaults: { items: [] },
 })
 @Injectable()
-export class ShipmentsState {}
+export class ShipmentsState {
+  @Selector()
+  static items(state: ShipmentsStateModel): readonly Shipment[] {
+    return state.items;
+  }
+}

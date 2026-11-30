@@ -40,6 +40,13 @@ disabled in production builds.
 list. In Redux DevTools, the **State** tab shows
 `{ "shipments": { "items": [] } }`.
 
+## Step 6: Shipments selector
+
+`ShipmentsState.items` is a read-only view of the shipment list. Use
+`store.selectSignal(ShipmentsState.items)` for reactive reads and
+`store.selectSnapshot(ShipmentsState.items)` for a one-time read. The selector
+test uses `store.reset` to provide test data.
+
 ## Verification
 
 ```sh
