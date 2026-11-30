@@ -3,8 +3,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { RouterOutlet } from '@angular/router';
 import { Store } from '@ngxs/store';
 
-import type { Shipment } from './shipments/shipment.model';
-import { AddShipment } from './shipments/state/shipments.actions';
+import type { Shipment, ShipmentStatus } from './shipments/shipment.model';
+import { AddShipment, SetStatusFilter } from './shipments/state/shipments.actions';
 import { ShipmentsState } from './shipments/state/shipments.state';
 
 const sampleShipment: Shipment = {
@@ -15,6 +15,20 @@ const sampleShipment: Shipment = {
   estimatedDeliveryAt: '2026-12-01T09:00:00Z',
   status: 'IN_TRANSIT',
 };
+
+const statusLabels: Record<ShipmentStatus, string> = {
+  PREPARING: 'Preparing',
+  IN_TRANSIT: 'In transit',
+  DELAYED: 'Delayed',
+  DELIVERED: 'Delivered',
+};
+
+const filterStatuses: readonly ShipmentStatus[] = [
+  'PREPARING',
+  'IN_TRANSIT',
+  'DELAYED',
+  'DELIVERED',
+];
 
 @Component({
   selector: 'app-root',
@@ -27,11 +41,19 @@ export class App {
   private readonly store = inject(Store);
 
   protected readonly shipments = this.store.selectSignal(ShipmentsState.items);
+  protected readonly visibleShipments = this.store.selectSignal(ShipmentsState.visibleItems);
+  protected readonly selectedStatus = this.store.selectSignal(ShipmentsState.selectedStatus);
+  protected readonly statusLabels = statusLabels;
+  protected readonly filterStatuses = filterStatuses;
   protected readonly sampleAdded = computed(() =>
     this.shipments().some(({ id }) => id === sampleShipment.id),
   );
 
   protected addSampleShipment(): void {
     this.store.dispatch(new AddShipment(sampleShipment));
+  }
+
+  protected setStatusFilter(status: ShipmentStatus | null): void {
+    this.store.dispatch(new SetStatusFilter(status));
   }
 }

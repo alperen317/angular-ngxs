@@ -1,7 +1,13 @@
-import type { Shipment } from '../shipment.model';
+import type { Shipment, ShipmentStatus } from '../shipment.model';
 
 export class AddShipment {
   static readonly type = '[Shipments] Add Shipment';
 
   constructor(public readonly shipment: Shipment) {}
+}
+
+export class SetStatusFilter {
+  static readonly type = '[Shipments] Set Status Filter';
+
+  constructor(public readonly status: ShipmentStatus | null) {}
 }

@@ -20,6 +20,18 @@ h1 {
   font: var(--mat-sys-headline-large);
 }
 
+.shipment-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-end: 1rem;
+
+  button[aria-pressed='true'] {
+    background: var(--mat-sys-primary-container);
+    color: var(--mat-sys-on-primary-container);
+  }
+}
+
 .shipments-list {
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 0.75rem;
@@ -56,8 +68,4 @@ h1 {
   border-radius: 0.375rem;
   background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
-
-  &::first-letter {
-    text-transform: uppercase;
-  }
 }

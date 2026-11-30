@@ -6,17 +6,32 @@
     </button>
   </header>
 
+  <div class="shipment-filters" role="group" aria-label="Filter shipments by status">
+    <button mat-stroked-button type="button"
+      [attr.aria-pressed]="selectedStatus() === null" (click)="setStatusFilter(null)">
+      All
+    </button>
+    @for (status of filterStatuses; track status) {
+      <button mat-stroked-button type="button"
+        [attr.aria-pressed]="selectedStatus() === status" (click)="setStatusFilter(status)">
+        {{ statusLabels[status] }}
+      </button>
+    }
+  </div>
+
   <section class="shipments-list" aria-label="Shipment list" aria-live="polite">
-    @if (shipments().length) {
+    @if (visibleShipments().length) {
       <ul aria-label="Shipments">
-        @for (shipment of shipments(); track shipment.id) {
+        @for (shipment of visibleShipments(); track shipment.id) {
           <li>
             <strong>{{ shipment.trackingNumber }}</strong>
             <span>{{ shipment.destinationCity }}</span>
-            <span class="shipment-status">{{ shipment.status.replaceAll('_', ' ').toLowerCase() }}</span>
+            <span class="shipment-status">{{ statusLabels[shipment.status] }}</span>
           </li>
         }
       </ul>
+    } @else if (shipments().length) {
+      <p>No shipments match this filter.</p>
     } @else {
       <p>No shipments yet.</p>
     }

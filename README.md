@@ -37,7 +37,7 @@ disabled in production builds.
 
 `ShipmentsState` is registered with `provideStore([ShipmentsState])`. Its
 `@State` metadata sets the store key to `shipments` and initializes an empty
-list. In Redux DevTools, the **State** tab shows
+list. At this step, the **State** tab shows
 `{ "shipments": { "items": [] } }`.
 
 ## Step 6: Shipments selector
@@ -54,6 +54,14 @@ dispatches `AddShipment` with one local sample. The state handler uses
 `patchState` to append it, and the screen reads the updated list through
 `selectSignal`. In Redux DevTools, select **[Shipments] Add Shipment** and
 open **Diff** to see the new item. Refresh the page to restore the empty list.
+
+## Step 8: Filter shipments by status
+
+Add the sample shipment, then choose **Delivered**. The list shows no matches.
+Choose **In transit** or **All** to bring the sample back. In Redux DevTools,
+`SetStatusFilter` changes `shipments.selectedStatus`, while
+`ShipmentsState.visibleItems` derives the visible list from the original items.
+A `null` status means all shipments are shown.
 
 ## Verification
 

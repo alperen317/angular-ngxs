@@ -7,6 +7,8 @@ describe('Application store', () => {
   it('registers shipments with an empty item list', () => {
     TestBed.configureTestingModule({ providers: appConfig.providers });
 
-    expect(TestBed.inject(Store).snapshot()).toEqual({ shipments: { items: [] } });
+    expect(TestBed.inject(Store).snapshot()).toEqual({
+      shipments: { items: [], selectedStatus: null },
+    });
   });
 });
