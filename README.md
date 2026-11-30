@@ -27,6 +27,13 @@ In `src/app/app.config.ts`, `provideStore([])` registers the root store with
 Angular. The empty list means no feature state is registered yet. NGXS state
 checks are enabled in development mode.
 
+## Step 4: Redux DevTools
+
+Install the [Redux DevTools browser extension](https://github.com/reduxjs/redux-devtools/tree/main/extension)
+and open its Redux panel on the development server. Select the **Angular NGXS**
+instance to inspect the initial state and subsequent actions. The store starts
+as an empty object. The connection is disabled in production builds.
+
 ## Verification
 
 ```sh

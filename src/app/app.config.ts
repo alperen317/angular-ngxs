@@ -5,6 +5,7 @@ import {
   provideZoneChangeDetection,
 } from '@angular/core';
 import { provideRouter } from '@angular/router';
+import { withNgxsReduxDevtoolsPlugin } from '@ngxs/devtools-plugin';
 import { provideStore } from '@ngxs/store';
 
 import { routes } from './app.routes';
@@ -14,6 +15,10 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),
-    provideStore([], { developmentMode: isDevMode() }),
+    provideStore(
+      [],
+      { developmentMode: isDevMode() },
+      withNgxsReduxDevtoolsPlugin({ name: 'Angular NGXS', disabled: !isDevMode() }),
+    ),
   ],
 };
