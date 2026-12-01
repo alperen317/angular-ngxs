@@ -1,7 +1,36 @@
 # Angular NGXS
 
-A step-by-step shipment tracking application. Each development step is a focused,
-independently verifiable commit.
+A shipment tracking demo built with Angular Material, NGXS, RxJS, NestJS, and
+SQLite. Each development step is a focused, independently verifiable commit.
+
+## Quick start
+
+Use a compatible Node.js release such as 20.19+ (20.x), 22.12+ (22.x), or
+24.x. From a fresh checkout, install both packages from their lockfiles.
+
+```sh
+npm ci
+npm --prefix backend ci
+```
+
+Run NestJS in one terminal and Angular in another, both from the repository root.
+
+```sh
+npm --prefix backend start
+```
+
+```sh
+npm start
+```
+
+Open [the shipment list](http://localhost:4200/). Angular forwards `/api` to
+NestJS on port `3001`. The backend creates its local SQLite file on first
+start and seeds 100 shipments by default. To run beside another checkout,
+set the same `SHIPMENTS_API_PORT` in both terminals and start Angular with
+`npm start -- --port 4311` or another available port.
+
+See [the two-minute NGXS demo](#step-41-run-the-demo-from-a-clean-checkout)
+and [verification commands](#verification).
 
 ## Step 1: Angular setup
 
@@ -86,7 +115,7 @@ This checks that the HTTP server is running.
 
 `GET http://127.0.0.1:3001/api/shipments` returns a JSON object with
 `items` and `total`. The NestJS controller delegates to the shipments
-service, which currently returns four in-memory records covering all statuses.
+service, which initially returned four in-memory records covering all statuses.
 Backend tracking numbers start at `SHP-2101`, so the API data is easy to
 distinguish from the Angular fixture during integration.
 
@@ -96,7 +125,7 @@ Start NestJS as shown in Step 10 and run `npm start` at the repository root in
 a second terminal.
 
 In the browser's **Network** tab, the request is `GET /api/shipments` on the
-Angular development URL. The Angular proxy in `src/proxy.conf.json` forwards it
+Angular development URL. The Angular proxy in `src/proxy.conf.cjs` forwards it
 to NestJS on port `3001`. The list now shows backend records such as
 `SHP-2101`. The frontend reads `items` from the response.
 
@@ -362,8 +391,9 @@ status. A request failure clears the pending status and keeps the selected
 transition ready for retry. On HTTP 409 the page loads the latest detail
 automatically. If that reload fails, use **Reload shipment** before retrying.
 
-In Redux DevTools, inspect `[Shipment Detail] Update Shipment Status` and
-compare `pendingStatusesById` with `shipment.status`.
+Throttle the PATCH in the browser's Network panel to see the temporary badge.
+In Redux DevTools, inspect `[Shipment Detail] Update Shipment Status` after it
+settles to check the confirmed `shipment.status` and cleared pending state.
 
 ## Step 37: Archive and restore shipments
 
@@ -416,23 +446,58 @@ status changes with network failure and retry, a two-tab version conflict,
 and archive scope totals. Each test uses a temporary database and an
 available loopback port.
 
-```sh
-npm ci
-npm --prefix backend ci
-npx playwright install chromium
-npm run test:api
-npm run test:e2e
+The test scripts build the required application code before running.
+Playwright saves failure traces in `test-results/`.
+
+## Step 41: Run the demo from a clean checkout
+
+Use a fresh SQLite file with four seeded shipments so the same example is
+available on each run. On PowerShell, start the backend as follows.
+
+```powershell
+$env:SHIPMENTS_DB_PATH = Join-Path ([System.IO.Path]::GetTempPath()) "angular-ngxs-demo-$([guid]::NewGuid()).sqlite"
+$env:MOCK_SHIPMENT_COUNT = '4'
+npm --prefix backend start
 ```
 
-The npm test scripts build the required application code before running.
-Playwright saves failure traces in `test-results/`.
+On a POSIX shell, use the same settings.
+
+```sh
+demo_dir=$(mktemp -d "${TMPDIR:-/tmp}/angular-ngxs-demo.XXXXXX")
+SHIPMENTS_DB_PATH="$demo_dir/shipments.sqlite" MOCK_SHIPMENT_COUNT=4 npm --prefix backend start
+```
+
+Run `npm start` in a second terminal. Open the browser's Redux panel and
+select **Angular NGXS**. The development build connects to the Redux DevTools
+extension.
+
+1. **0:00–0:30 · Filter the list.** Open
+   [the delayed shipments list](http://localhost:4200/?status=DELAYED&q=Konya).
+   `[Shipments] Load Shipments` carries the URL query to the API. Explain how
+   the store uses the response's items and total. Open **SHP-2104** in two
+   tabs before updating either tab.
+2. **0:30–1:10 · Save a status.** In the first tab, choose **In transit** and
+   click **Save status**. The badge updates immediately. The history event
+   appears after the PATCH succeeds. Show `shipmentDetail.shipment.status`,
+   `version`, and `history` in Redux DevTools.
+3. **1:10–2:00 · Recover from a conflict.** In the second tab, use **Edit
+   details** to change the destination to **Bursa** and save. The old version
+   receives HTTP 409. The facts refresh to **In transit**, the draft still says
+   **Bursa**, and the server keeps the first tab's update. Review the refreshed
+   details before saving the draft again.
+
+The URL holds the filters, the reactive form holds the draft, and NGXS holds
+the request state and the last confirmed shipment. NestJS and SQLite enforce
+the write rules and persist the result.
 
 ## Verification
 
 ```sh
-npm run build
+npx playwright install chromium
 npm test -- --watch=false --browsers=ChromeHeadless
+npm run test:api
+npm run test:e2e
 ```
 
-The browser tests require Chrome. If Chrome is installed in a nonstandard
-location, set the `CHROME_BIN` environment variable.
+Set `CHROME_BIN` if Karma cannot find the local Chrome executable. Playwright
+uses its own Chromium installation.
