@@ -6,6 +6,7 @@ import { ShipmentsService } from '../data-access/shipments.service';
 import {
   sameShipmentDeliveryFields,
   shipmentStatusLabels,
+  shipmentWarehouses,
   type Shipment,
   type ShipmentDeliveryFilters,
   type ShipmentDetail,
@@ -84,6 +85,17 @@ export class ShipmentsState {
         share: total ? (summary.counts[status] / total) * 100 : 0,
       })),
     };
+  }
+
+  @Selector([ShipmentsState.summary])
+  static warehouseOverdueRows(summary: ShipmentSummary | null) {
+    const counts = summary?.overdueByWarehouse;
+    if (!counts) {
+      return null;
+    }
+    const rows = shipmentWarehouses.map(({ id, label }) => ({ id, label, count: counts[id] ?? 0 }));
+    const maximum = Math.max(1, ...rows.map(({ count }) => count));
+    return rows.map((row) => ({ ...row, width: (row.count / maximum) * 100 }));
   }
 
   @Selector()

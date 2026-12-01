@@ -160,6 +160,20 @@ h1 {
   gap: 0.25rem;
 }
 
+.shipment-overviews {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 1px;
+  border-block-end: 1px solid var(--shipment-border);
+  background: var(--shipment-border);
+}
+
+@media (max-width: 62rem) {
+  .shipment-overviews {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .result-count {
   margin: 0;
   font: var(--mat-sys-label-large);

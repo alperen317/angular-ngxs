@@ -77,6 +77,10 @@ export class ShipmentsService implements OnModuleDestroy {
     ShipmentFilter, { status: ShipmentStatus; count: number; overdue: number }
   >(`SELECT status, count(*) AS count, count(CASE WHEN ${overdueCondition} THEN 1 END) AS overdue
       FROM shipments ${shipmentFilter} GROUP BY status`);
+  private readonly countOverdueByWarehouse = this.database.prepare<
+    ShipmentFilter, { warehouseId: string; count: number }
+  >(`SELECT origin_warehouse_id AS warehouseId, count(*) AS count
+      FROM shipments ${shipmentFilter} GROUP BY origin_warehouse_id`);
   private readonly selectShipments = this.database.prepare<ShipmentPage, Shipment>(
     `SELECT ${shipmentColumns} FROM shipments ${shipmentFilter}
      ORDER BY position LIMIT @limit OFFSET @offset`,
@@ -200,12 +204,17 @@ export class ShipmentsService implements OnModuleDestroy {
         scopeTotal += group.count;
         overdueCount += group.overdue;
       }
+      // Keep both warehouses comparable when one is selected in the list.
+      const overdueByWarehouse = Object.fromEntries(
+        this.countOverdueByWarehouse.all({ ...filter, overdueOnly: 1, warehouseId: null })
+          .map(({ warehouseId, count }) => [warehouseId, count]),
+      );
       return {
         items: this.selectShipments.all({ ...filter, limit: pageSize, offset }),
         total: status ? counts[status] : scopeTotal,
         page,
         pageSize,
-        summary: { counts, overdue: overdueCount },
+        summary: { counts, overdue: overdueCount, overdueByWarehouse },
       };
     },
   );

@@ -550,6 +550,18 @@ version in the save payload with the server version in the reload's **After**
 column. **Delivered** remains selected because it is still a valid transition
 from **Delayed**. The original save stays errored even when the reload succeeds.
 
+## Step 46: Filter overdue shipments by warehouse
+
+Select a bar in **Overdue by warehouse** to filter the list to that warehouse's
+overdue shipments. Select it again to show overdue shipments from all warehouses.
+The comparison uses every page and follows the search, status, delivery dates,
+and active or archived scope. The warehouse selection does not narrow the chart.
+
+The API returns the grouped counts in `summary.overdueByWarehouse`. The
+memoized `ShipmentsState.warehouseOverdueRows` selector supplies chart rows and
+relative bar widths. Both the chart and the list page consume it via
+`selectSignal`. The list page uses the same count in the applied warehouse filter.
+
 ## Verification
 
 ```sh

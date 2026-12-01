@@ -70,4 +70,5 @@ export interface ShipmentsListResponse {
 export interface ShipmentSummary {
   readonly counts: Readonly<Record<ShipmentStatus, number>>;
   readonly overdue: number;
+  readonly overdueByWarehouse?: Readonly<Partial<Record<string, number>>>;
 }

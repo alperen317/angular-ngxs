@@ -14,6 +14,7 @@ import { debounceTime, distinctUntilChanged, filter, map, shareReplay, switchMap
 import { ShipmentActivityPanel } from '../activity/shipment-activity-panel';
 import { ShipmentInputForm } from '../components/shipment-input-form';
 import { ShipmentOperations } from '../components/shipment-operations';
+import { WarehouseOverdueChart } from '../components/warehouse-overdue-chart';
 import {
   ShipmentDateTimePipe,
   calendarDateFromIsoDay,
@@ -77,6 +78,7 @@ function readPositiveInteger(
     ShipmentActivityPanel,
     ShipmentInputForm,
     ShipmentOperations,
+    WarehouseOverdueChart,
     ShipmentDateTimePipe,
   ],
   providers: shipmentCalendarProviders,
@@ -107,14 +109,24 @@ export class ShipmentsPage {
   protected readonly activityEnabled = isDevMode();
   protected readonly showActivity = signal(false);
   private readonly appliedSearch = signal('');
+  private readonly warehouseOverdueRows = this.store.selectSignal(ShipmentsState.warehouseOverdueRows);
   protected readonly appliedFilters = computed(() => {
     const status = this.selectedStatus();
     const search = this.appliedSearch();
     const { warehouseId, deliveryFrom, deliveryTo, overdue } = this.deliveryFilters();
-    const filters: { key: FilterKey; label: string }[] = [];
+    const filters: { key: FilterKey; label: string; detail?: string }[] = [];
     if (search) filters.push({ key: 'q', label: `Search: ${search}` });
     if (status) filters.push({ key: 'status', label: shipmentStatusLabels[status] });
-    if (warehouseId) filters.push({ key: 'warehouseId', label: shipmentWarehouseLabel(warehouseId) });
+    if (warehouseId) {
+      const warehouse = overdue && this.loadStatus() === 'success'
+        ? this.warehouseOverdueRows()?.find((row) => row.id === warehouseId)
+        : null;
+      filters.push({
+        key: 'warehouseId',
+        label: shipmentWarehouseLabel(warehouseId),
+        detail: warehouse ? `${warehouse.count} overdue` : undefined,
+      });
+    }
     if (deliveryFrom) filters.push({ key: 'deliveryFrom', label: `From ${displayIsoDay(deliveryFrom)}` });
     if (deliveryTo) filters.push({ key: 'deliveryTo', label: `To ${displayIsoDay(deliveryTo)}` });
     if (overdue) filters.push({ key: 'overdue', label: 'Overdue only' });
@@ -251,6 +263,10 @@ export class ShipmentsPage {
 
   protected updateStatusQuery(status: ShipmentStatus | null): void {
     this.updateFilterQuery({ status });
+  }
+
+  protected filterOverdueWarehouse(warehouseId: string | null): void {
+    this.updateFilterQuery({ warehouseId, overdue: 'true' });
   }
 
   protected updateArchiveQuery(archived: boolean): void {

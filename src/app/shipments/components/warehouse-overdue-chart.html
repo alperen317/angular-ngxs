@@ -1,0 +1,24 @@
+<section class="warehouse-chart" aria-labelledby="warehouse-overdue-heading"
+  [attr.aria-busy]="status() === 'loading'">
+  <header>
+    <h2 id="warehouse-overdue-heading">Overdue by warehouse</h2>
+    <p>{{ status() === 'loading' ? 'Updating counts…' : 'Select to filter' }}</p>
+  </header>
+
+  @if (status() !== 'error' && rows(); as warehouses) {
+    <div class="warehouse-bars" role="group" aria-label="Filter overdue shipments by warehouse">
+      @for (warehouse of warehouses; track warehouse.id) {
+        <button type="button" [attr.aria-pressed]="selected() === warehouse.id"
+          (click)="warehouseSelected.emit(selected() === warehouse.id ? null : warehouse.id)">
+          <span>{{ warehouse.label }}</span>
+          <strong>{{ warehouse.count }}</strong>
+          <span class="bar" aria-hidden="true"><span [style.width.%]="warehouse.width"></span></span>
+        </button>
+      }
+    </div>
+  } @else if (status() === 'error') {
+    <p class="chart-message">Counts unavailable. Retry loading shipments to refresh the chart.</p>
+  } @else if (status() === 'success') {
+    <p class="chart-message">Warehouse counts are unavailable.</p>
+  }
+</section>

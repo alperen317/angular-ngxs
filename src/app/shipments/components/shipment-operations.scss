@@ -1,7 +1,10 @@
+:host {
+  display: block;
+  background: var(--shipment-surface-muted);
+}
+
 .operations {
   padding: 0.875rem 1rem;
-  border-block-end: 1px solid var(--shipment-border);
-  background: var(--shipment-surface-muted);
 }
 
 header {

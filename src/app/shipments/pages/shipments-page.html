@@ -113,14 +113,17 @@
         @for (filter of appliedFilters(); track filter.key) {
           <button type="button" class="filter-tag" [attr.aria-label]="'Remove ' + filter.label"
             (click)="removeFilter(filter.key)">
-            <span>{{ filter.label }}</span>
+            <span>{{ filter.label }}@if (filter.detail) { · {{ filter.detail }} }</span>
             <span aria-hidden="true">×</span>
           </button>
         }
       </div>
     }
 
-    <app-shipment-operations (statusSelected)="updateStatusQuery($event)" />
+    <div class="shipment-overviews">
+      <app-shipment-operations (statusSelected)="updateStatusQuery($event)" />
+      <app-warehouse-overdue-chart (warehouseSelected)="filterOverdueWarehouse($event)" />
+    </div>
 
     <section class="shipments-list" aria-label="Shipment list">
       <div class="list-heading">

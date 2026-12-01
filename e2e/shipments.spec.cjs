@@ -200,6 +200,29 @@ test('drills down from the operations chart without changing its scope totals', 
   await expect(delayed).toHaveAttribute('aria-pressed', 'false');
 });
 
+test('filters overdue shipments from the warehouse chart and keeps both warehouse counts', async ({ page }) => {
+  await page.goto('/?q=SHP-21&pageSize=2&page=2');
+  const chart = page.getByRole('region', { name: 'Overdue by warehouse' });
+  const warehouse1 = chart.getByRole('button', { name: 'Warehouse 1 0' });
+  const warehouse2 = chart.getByRole('button', { name: 'Warehouse 2 1' });
+  const table = page.getByRole('table', { name: 'Shipments' });
+  const warehouseChip = page.getByRole('button', { name: 'Remove Warehouse 2' });
+  await expect(warehouse1).toBeVisible();
+  await warehouse2.press('Enter');
+  await expect(page).toHaveURL(/q=SHP-21&pageSize=2&warehouseId=warehouse-2&overdue=true$/);
+  await expect(warehouse2).toHaveAttribute('aria-pressed', 'true');
+  await expect(warehouse2).toBeFocused();
+  await expect(warehouse1).toBeVisible();
+  await expect(warehouseChip).toContainText('1 overdue');
+  await expect(table.getByRole('row')).toHaveCount(2);
+  await expect(table.getByRole('link', { name: 'SHP-2104' })).toBeVisible();
+
+  await warehouse2.click();
+  await expect(page).toHaveURL(/q=SHP-21&pageSize=2&overdue=true$/);
+  await expect(warehouse2).toHaveAttribute('aria-pressed', 'false');
+  await expect(warehouseChip).toHaveCount(0);
+});
+
 test.describe('delivery dates in a Turkish browser locale', () => {
   test.use({ locale: 'tr-TR', timezoneId: 'America/Los_Angeles', viewport: { width: 390, height: 844 } });
 
