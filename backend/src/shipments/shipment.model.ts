@@ -27,6 +27,11 @@ export interface ShipmentDetail extends Shipment {
   readonly history: readonly ShipmentStatusEvent[];
 }
 
+export type CreateShipmentInput = Pick<
+  Shipment,
+  'originWarehouseId' | 'destinationCity' | 'estimatedDeliveryAt'
+>;
+
 export interface ShipmentsListResponse {
   readonly items: readonly Shipment[];
   readonly total: number;

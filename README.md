@@ -328,6 +328,14 @@ restart the backend with the same `SHIPMENTS_DB_PATH` (or its default). Reload t
 detail and inspect `UpdateShipmentStatus` and `LoadShipmentDetail` in Redux DevTools.
 To try another seed size, set `MOCK_SHIPMENT_COUNT` with a fresh database path.
 
+## Step 32: Create shipments through the API
+
+`POST /api/shipments` accepts `originWarehouseId` (`warehouse-1` or
+`warehouse-2`), `destinationCity`, and a future UTC `estimatedDeliveryAt`.
+The API returns HTTP 201 with the new detail, including a generated tracking
+number and its initial `PREPARING` event. Invalid input returns HTTP 400.
+The shipment and creation event are committed together.
+
 ## Verification
 
 ```sh

@@ -1,15 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { ConflictException, Injectable, NotFoundException, type OnModuleDestroy } from '@nestjs/common';
 
-import type {
-  Shipment,
-  ShipmentDetail,
-  ShipmentStatus,
-  ShipmentStatusEvent,
-  ShipmentsListQuery,
-  ShipmentsListResponse,
+import {
+  shipmentStatuses,
+  type CreateShipmentInput,
+  type Shipment,
+  type ShipmentDetail,
+  type ShipmentStatus,
+  type ShipmentStatusEvent,
+  type ShipmentsListQuery,
+  type ShipmentsListResponse,
 } from './shipment.model';
-import { insertStatusEvent, openShipmentDatabase } from './shipment-database';
+import { insertShipment, insertStatusEvent, openShipmentDatabase } from './shipment-database';
 
 const allowedNextStatuses: Readonly<Record<ShipmentStatus, readonly ShipmentStatus[]>> = {
   PREPARING: ['IN_TRANSIT'],
@@ -26,7 +28,7 @@ const shipmentColumns = `
 const shipmentFilter = `
   WHERE (@status IS NULL OR status = @status)
     AND (@search = '' OR instr(lower(tracking_number), @search) > 0
-      OR instr(lower(destination_city), @search) > 0)
+      OR instr(lower_city(destination_city), @search) > 0)
 `;
 
 interface ShipmentFilter {
@@ -42,6 +44,10 @@ interface ShipmentPage extends ShipmentFilter {
 @Injectable()
 export class ShipmentsService implements OnModuleDestroy {
   private readonly database = openShipmentDatabase();
+  private readonly saveShipment = this.database.prepare<Shipment>(insertShipment);
+  private readonly nextPosition = this.database.prepare<[], number>(
+    'SELECT coalesce(max(position), 0) + 1 FROM shipments',
+  ).pluck();
   private readonly selectShipment = this.database.prepare<[string], Shipment>(
     `SELECT ${shipmentColumns} FROM shipments WHERE id = ?`,
   );
@@ -71,6 +77,25 @@ export class ShipmentsService implements OnModuleDestroy {
     const shipment = this.selectShipment.get(id);
     return shipment && { ...shipment, history: this.selectHistory.all(id) };
   });
+
+  readonly create = this.database.transaction((input: CreateShipmentInput): ShipmentDetail => {
+    const position = this.nextPosition.get() ?? 1;
+    const shipment: Shipment = {
+      ...input,
+      id: `shipment-${randomUUID()}`,
+      trackingNumber: `SHP-${20_000 + position}`,
+      status: shipmentStatuses.PREPARING,
+    };
+    const event: ShipmentStatusEvent = {
+      id: randomUUID(),
+      fromStatus: null,
+      toStatus: shipment.status,
+      changedAt: new Date().toISOString(),
+    };
+    this.saveShipment.run(shipment);
+    this.appendEvent.run({ ...event, shipmentId: shipment.id });
+    return { ...shipment, history: [event] };
+  }).immediate;
 
   readonly updateStatus = this.database.transaction(
     (id: string, status: ShipmentStatus): ShipmentDetail => {

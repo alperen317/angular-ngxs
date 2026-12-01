@@ -30,6 +30,14 @@ const schema = `
   CREATE INDEX shipment_history_order ON shipment_status_history(shipment_id, position);
 `;
 
+export const insertShipment = `
+  INSERT INTO shipments (
+    id, tracking_number, origin_warehouse_id, destination_city, estimated_delivery_at, status
+  ) VALUES (
+    @id, @trackingNumber, @originWarehouseId, @destinationCity, @estimatedDeliveryAt, @status
+  )
+`;
+
 export const insertStatusEvent = `
   INSERT INTO shipment_status_history (id, shipment_id, from_status, to_status, changed_at)
   VALUES (@id, @shipmentId, @fromStatus, @toStatus, @changedAt)
@@ -47,6 +55,7 @@ export function openShipmentDatabase(
 
   try {
     database.pragma('foreign_keys = ON');
+    database.function('lower_city', { deterministic: true }, (city) => String(city).toLowerCase());
     database.transaction(() => {
       const version = database.pragma('user_version', { simple: true });
       if (version === 1) {
@@ -57,16 +66,10 @@ export function openShipmentDatabase(
       }
 
       database.exec(schema);
-      const insertShipment = database.prepare(`
-        INSERT INTO shipments (
-          id, tracking_number, origin_warehouse_id, destination_city, estimated_delivery_at, status
-        ) VALUES (
-          @id, @trackingNumber, @originWarehouseId, @destinationCity, @estimatedDeliveryAt, @status
-        )
-      `);
+      const insertShipmentRow = database.prepare(insertShipment);
       const insertEvent = database.prepare(insertStatusEvent);
       for (const { history, ...shipment } of loadSeed()) {
-        insertShipment.run(shipment);
+        insertShipmentRow.run(shipment);
         for (const event of history) {
           insertEvent.run({ ...event, shipmentId: shipment.id });
         }
