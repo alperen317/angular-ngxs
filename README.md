@@ -274,6 +274,26 @@ shown in UTC+3. A successful PATCH response refreshes the current status and the
 timeline together through `shipmentDetail.shipment`. An empty timeline means
 the server has recorded no changes for that shipment yet.
 
+## Step 27: Generate mock shipments
+
+The backend seeds 100 shipments by default. The JavaScript generator keeps
+the four original examples and fills the remaining slots with predictable
+tracking numbers, cities, statuses, and estimated delivery dates. Set
+`MOCK_SHIPMENT_COUNT` to a total between 4 and 10,000 before starting the
+backend. Use 4 to run the original examples alone.
+
+From the repository root in PowerShell:
+
+```powershell
+$env:MOCK_SHIPMENT_COUNT = '500'
+npm --prefix backend start
+```
+
+Open the Angular list to try pagination, status filters, and city search.
+The generated shipments use the same detail and status update endpoints as
+the original examples. Restarting the backend regenerates the dataset and
+resets in-memory status changes and history.
+
 ## Verification
 
 ```sh

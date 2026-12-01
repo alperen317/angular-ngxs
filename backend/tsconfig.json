@@ -4,11 +4,12 @@
     "module": "NodeNext",
     "rootDir": "src",
     "outDir": "dist",
+    "allowJs": true,
     "strict": true,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "skipLibCheck": true,
     "noEmitOnError": true
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts", "src/**/*.js"]
 }

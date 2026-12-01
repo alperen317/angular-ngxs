@@ -9,6 +9,7 @@ import type {
   ShipmentsListQuery,
   ShipmentsListResponse,
 } from './shipment.model';
+import { generateMockShipments } from './mock-shipments.js';
 
 const sampleShipments: readonly Shipment[] = [
   {
@@ -60,7 +61,10 @@ interface ShipmentRecord {
 @Injectable()
 export class ShipmentsService {
   private readonly shipments = new Map<string, ShipmentRecord>(
-    sampleShipments.map((shipment) => [shipment.id, { shipment, history: [] }]),
+    generateMockShipments(process.env.MOCK_SHIPMENT_COUNT, sampleShipments).map((shipment) => [
+      shipment.id,
+      { shipment, history: [] },
+    ]),
   );
 
   findById(id: string): ShipmentDetail | undefined {
