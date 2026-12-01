@@ -61,10 +61,9 @@ interface ShipmentRecord {
 @Injectable()
 export class ShipmentsService {
   private readonly shipments = new Map<string, ShipmentRecord>(
-    generateMockShipments(process.env.MOCK_SHIPMENT_COUNT, sampleShipments).map((shipment) => [
-      shipment.id,
-      { shipment, history: [] },
-    ]),
+    generateMockShipments(process.env.MOCK_SHIPMENT_COUNT, sampleShipments).map(
+      ({ history, ...shipment }) => [shipment.id, { shipment, history }],
+    ),
   );
 
   findById(id: string): ShipmentDetail | undefined {

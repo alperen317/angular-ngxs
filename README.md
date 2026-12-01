@@ -263,9 +263,8 @@ Every successful status transition records its ID, previous status, new
 status, and UTC timestamp. Events appear in the order they were recorded.
 Rejected requests leave the current status and history unchanged.
 
-Seeded shipments start with an empty history. History lives in memory
-along with the current status. List responses still contain shipment
-summaries.
+The four original examples start with an empty history. History lives in memory
+along with the current status. List responses contain shipment summaries.
 
 ## Step 26: Show status history in Angular
 
@@ -293,6 +292,16 @@ Open the Angular list to try pagination, status filters, and city search.
 The generated shipments use the same detail and status update endpoints as
 the original examples. Restarting the backend regenerates the dataset and
 resets in-memory status changes and history.
+
+## Step 28: Seed mock shipment details
+
+Generated shipments include a status history that ends at the current status.
+`SHP-3001` is preparing with an empty history, `SHP-3002` is in transit,
+`SHP-3003` is delayed, and `SHP-3004` is delivered. Estimates and history
+timestamps are calculated at backend startup, so delayed shipments are overdue.
+
+The list returns summaries. The detail endpoint returns the timeline, and a
+successful status update appends to it.
 
 ## Verification
 
