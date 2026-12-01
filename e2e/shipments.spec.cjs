@@ -1,0 +1,128 @@
+const { test, expect } = require('./shipment-fixture.cjs');
+
+async function chooseOption(page, select, option) {
+  await select.press('Enter');
+  await page.getByRole('option', { name: option, exact: true }).click();
+}
+
+test('creates and edits a shipment through the Angular forms', async ({ page }) => {
+  await page.goto('/');
+  const pagination = page.getByLabel('Shipments pagination');
+  await expect(pagination).toContainText('1 – 4 of 4');
+  await page.getByRole('button', { name: 'New shipment' }).click();
+  const create = page.getByRole('region', { name: 'Create shipment' });
+  await create.getByRole('button', { name: 'Create shipment' }).click();
+  await expect(create.getByText('Select a warehouse.')).toBeVisible();
+
+  await chooseOption(page, create.getByRole('combobox', { name: 'Origin warehouse' }), 'Warehouse 1');
+  await create.getByRole('textbox', { name: 'Destination city' }).fill('Edirne');
+  const localDeliveryTime = new Date(Date.now() + 86_400_000).toISOString().slice(0, 16);
+  await create.getByLabel('Estimated delivery (UTC+3)').fill(localDeliveryTime);
+  const response = page.waitForResponse((result) =>
+    result.url().endsWith('/api/shipments') && result.request().method() === 'POST');
+  await create.getByRole('button', { name: 'Create shipment' }).click();
+  const saved = await response;
+  expect(saved.status()).toBe(201);
+  const shipment = await saved.json();
+  await expect(pagination).toContainText('1 – 5 of 5');
+  await page.getByRole('status').getByRole('link', { name: shipment.trackingNumber }).click();
+  await expect(page.getByRole('heading', { name: shipment.trackingNumber })).toBeVisible();
+  await expect(page.getByText('Created as Preparing', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit details' }).click();
+  const city = page.getByRole('textbox', { name: 'Destination city' });
+  await expect(city).toHaveValue('Edirne');
+  await city.fill('Ankara');
+  await page.getByRole('button', { name: 'Save details' }).click();
+  await expect(page.getByRole('status').getByText('Shipment details updated.')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('.shipment-facts')).toContainText('Ankara');
+  await expect(page.getByRole('region', { name: 'Status history' }).getByRole('listitem'))
+    .toHaveCount(1);
+});
+
+test('shows an optimistic status and rolls it back after a network error', async ({ page }) => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  await page.route('**/api/shipments/shipment-101/status', async (route) => {
+    await gate;
+    await route.abort('failed');
+  }, { times: 1 });
+
+  const badge = page.locator('.shipment-status');
+  const history = page.getByRole('region', { name: 'Status history' });
+  const save = page.getByRole('button', { name: 'Save status' });
+  try {
+    await page.goto('/shipments/shipment-101');
+    await expect(badge).toHaveText('In transit');
+    await expect(history.getByRole('listitem')).toHaveCount(2);
+    await chooseOption(page, page.getByRole('combobox', { name: 'Next status' }), 'Delivered');
+    await save.click();
+    await expect(badge).toHaveText('Delivered');
+    await expect(save).toBeDisabled();
+    await expect(history.getByRole('listitem')).toHaveCount(2);
+  } finally {
+    release();
+  }
+
+  await expect(page.getByRole('alert')).toContainText('The status could not be saved.');
+  await expect(badge).toHaveText('In transit');
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(history.getByText('From In transit to Delivered', { exact: true })).toBeVisible();
+  await expect(history.getByRole('listitem')).toHaveCount(3);
+  await expect(badge).toHaveText('Delivered');
+});
+
+test('refreshes a stale tab and preserves its draft after a real conflict', async ({ page, context }) => {
+  const other = await context.newPage();
+  const detail = '/shipments/shipment-104';
+  await Promise.all([page.goto(detail), other.goto(detail)]);
+  await Promise.all([page, other].map((tab) => tab.getByRole('button', { name: 'Edit details' }).click()));
+  await page.getByRole('textbox', { name: 'Destination city' }).fill('Adana');
+  await chooseOption(other, other.getByRole('combobox', { name: 'Origin warehouse' }), 'Warehouse 1');
+
+  await page.getByRole('button', { name: 'Save details' }).click();
+  await expect(page.getByText('Shipment details updated.')).toBeVisible();
+  const rejected = other.waitForResponse((response) =>
+    response.url().endsWith(`/api${detail}`) && response.request().method() === 'PATCH');
+  await other.getByRole('button', { name: 'Save details' }).click();
+  expect((await rejected).status()).toBe(409);
+  await expect(other.getByRole('alert')).toContainText('Review them before saving your draft again.');
+  const facts = other.locator('.shipment-facts');
+  await expect(facts).toContainText('Adana');
+  await expect(other.getByRole('combobox', { name: 'Origin warehouse' })).toContainText('Warehouse 1');
+  const fresh = await other.request.get(`/api${detail}`);
+  expect(await fresh.json()).toMatchObject({ destinationCity: 'Adana', originWarehouseId: 'warehouse-2', version: 2 });
+
+  await other.getByRole('button', { name: 'Save details' }).click();
+  await expect(other.getByText('Shipment details updated.')).toBeVisible();
+  await expect(facts).toContainText('Adana');
+  await expect(facts).toContainText('warehouse-1');
+});
+
+test('updates filtered totals when a shipment is archived and restored', async ({ page }) => {
+  await page.goto('/?status=DELAYED');
+  const list = page.getByRole('region', { name: 'Shipment list' });
+  const shipment = list.getByRole('link', { name: 'SHP-2104' });
+  const pagination = page.getByLabel('Shipments pagination');
+  const scope = page.getByRole('group', { name: 'Shipment archive filter' });
+  await expect(pagination).toContainText('1 – 1 of 1');
+  await shipment.click();
+  await page.getByRole('button', { name: 'Archive shipment' }).click();
+  await expect(page.getByText('Shipment archived. Restore it to make changes.')).toBeVisible();
+  await page.getByRole('link', { name: 'Back to shipments' }).click();
+  await expect(pagination).toContainText('0 of 0');
+
+  await scope.getByRole('button', { name: 'Archived' }).click();
+  await expect(pagination).toContainText('1 – 1 of 1');
+  await shipment.click();
+  await expect(page.getByText('From In transit to Delayed', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Restore shipment' }).click();
+  await expect(page.getByText('Shipment restored.')).toBeVisible();
+  await page.getByRole('link', { name: 'Back to shipments' }).click();
+  await expect(pagination).toContainText('0 of 0');
+  await scope.getByRole('button', { name: 'Active' }).click();
+  await expect(pagination).toContainText('1 – 1 of 1');
+  await expect(shipment).toBeVisible();
+});

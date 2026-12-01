@@ -5,6 +5,8 @@
   "type": "commonjs",
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "pretest": "npm run build",
+    "test": "node --test test/shipments-api.test.cjs",
     "predb:init": "npm run build",
     "db:init": "node dist/shipments/init-shipment-database.js",
     "prestart": "npm run build",

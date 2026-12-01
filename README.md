@@ -404,6 +404,29 @@ try saving the second. The stale write returns HTTP 409. The second tab loads
 the latest server data and keeps the form draft. Review the saved values above
 the form before submitting the draft again.
 
+## Step 40: Automated API and browser tests
+
+The API suite starts NestJS against a fresh SQLite file for each test.
+It covers delivery filters and pagination, data after a server restart,
+archiving and restoring, stale writes, transaction rollback, and schema upgrades.
+
+The Playwright suite serves the Angular production build and NestJS from
+the same local test server. It covers the create and edit forms, optimistic
+status changes with network failure and retry, a two-tab version conflict,
+and archive scope totals. Each test uses a temporary database and an
+available loopback port.
+
+```sh
+npm ci
+npm --prefix backend ci
+npx playwright install chromium
+npm run test:api
+npm run test:e2e
+```
+
+The npm test scripts build the required application code before running.
+Playwright saves failure traces in `test-results/`.
+
 ## Verification
 
 ```sh
