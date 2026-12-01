@@ -242,8 +242,7 @@ curl -X PATCH "http://127.0.0.1:3001/api/shipments/shipment-101/status" \
 ```
 
 An invalid status returns HTTP 400, an unknown ID returns HTTP 404, and a
-disallowed transition returns HTTP 409. This step updates the current
-status in memory. Restarting the backend restores the seeded records.
+disallowed transition returns HTTP 409.
 
 ## Step 24: Change a shipment status from Angular
 
@@ -254,7 +253,7 @@ back to the list loads the records again from the API.
 
 The form retains its selection on request failure. If the API rejects a
 transition with HTTP 409, reload the shipment before trying another transition.
-The backend validates transitions and stores changes in memory.
+The backend validates transitions and stores the result.
 
 ## Step 25: Record shipment status history
 
@@ -263,8 +262,7 @@ Every successful status transition records its ID, previous status, new
 status, and UTC timestamp. Events appear in the order they were recorded.
 Rejected requests leave the current status and history unchanged.
 
-History lives in memory along with the current status. List responses contain
-shipment summaries.
+List responses contain shipment summaries.
 
 ## Step 26: Show status history in Angular
 
@@ -290,8 +288,7 @@ npm --prefix backend start
 
 Open the Angular list to try pagination, status filters, and city search.
 The generated shipments use the same detail and status update endpoints as
-the original examples. Restarting the backend regenerates the dataset and
-resets in-memory status changes and history.
+the original examples.
 
 ## Step 28: Seed mock shipment details
 
@@ -318,6 +315,18 @@ the shipment summaries and their histories. The default database file is
 `backend/data/shipments.sqlite`. Set `SHIPMENTS_DB_PATH` to use a different
 file. Set `MOCK_SHIPMENT_COUNT` before initializing a fresh file to change its
 initial size. Re-running initialization preserves the existing data.
+
+## Step 31: Persist API changes in SQLite
+
+Starting the backend opens SQLite and initializes a fresh database automatically.
+Search, status filters, and pagination use the shipment table. Detail reads include
+history in recorded order. A status update commits the shipment and its new event
+in one transaction. Both survive a backend restart.
+
+To try persistence, open a shipment in Angular, save an allowed transition, and
+restart the backend with the same `SHIPMENTS_DB_PATH` (or its default). Reload the
+detail and inspect `UpdateShipmentStatus` and `LoadShipmentDetail` in Redux DevTools.
+To try another seed size, set `MOCK_SHIPMENT_COUNT` with a fresh database path.
 
 ## Verification
 

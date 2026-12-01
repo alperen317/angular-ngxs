@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, type OnModuleDestroy } from '@nestjs/common';
 
 import type {
   Shipment,
@@ -9,8 +9,7 @@ import type {
   ShipmentsListQuery,
   ShipmentsListResponse,
 } from './shipment.model';
-import { generateMockShipments } from './mock-shipments.js';
-import { sampleShipments } from './sample-shipments';
+import { insertStatusEvent, openShipmentDatabase } from './shipment-database';
 
 const allowedNextStatuses: Readonly<Record<ShipmentStatus, readonly ShipmentStatus[]>> = {
   PREPARING: ['IN_TRANSIT'],
@@ -19,62 +18,93 @@ const allowedNextStatuses: Readonly<Record<ShipmentStatus, readonly ShipmentStat
   DELIVERED: [],
 };
 
-interface ShipmentRecord {
-  readonly shipment: Shipment;
-  readonly history: readonly ShipmentStatusEvent[];
+const shipmentColumns = `
+  id, tracking_number AS trackingNumber, origin_warehouse_id AS originWarehouseId,
+  destination_city AS destinationCity, estimated_delivery_at AS estimatedDeliveryAt, status
+`;
+
+const shipmentFilter = `
+  WHERE (@status IS NULL OR status = @status)
+    AND (@search = '' OR instr(lower(tracking_number), @search) > 0
+      OR instr(lower(destination_city), @search) > 0)
+`;
+
+interface ShipmentFilter {
+  readonly status: ShipmentStatus | null;
+  readonly search: string;
+}
+
+interface ShipmentPage extends ShipmentFilter {
+  readonly limit: number;
+  readonly offset: bigint;
 }
 
 @Injectable()
-export class ShipmentsService {
-  private readonly shipments = new Map<string, ShipmentRecord>(
-    generateMockShipments(process.env.MOCK_SHIPMENT_COUNT, sampleShipments).map(
-      ({ history, ...shipment }) => [shipment.id, { shipment, history }],
-    ),
+export class ShipmentsService implements OnModuleDestroy {
+  private readonly database = openShipmentDatabase();
+  private readonly selectShipment = this.database.prepare<[string], Shipment>(
+    `SELECT ${shipmentColumns} FROM shipments WHERE id = ?`,
+  );
+  private readonly selectHistory = this.database.prepare<[string], ShipmentStatusEvent>(
+    `SELECT id, from_status AS fromStatus, to_status AS toStatus, changed_at AS changedAt
+     FROM shipment_status_history WHERE shipment_id = ? ORDER BY position`,
+  );
+  private readonly countShipments = this.database.prepare<ShipmentFilter, number>(
+    `SELECT count(*) FROM shipments ${shipmentFilter}`,
+  ).pluck();
+  private readonly selectShipments = this.database.prepare<ShipmentPage, Shipment>(
+    `SELECT ${shipmentColumns} FROM shipments ${shipmentFilter}
+     ORDER BY position LIMIT @limit OFFSET @offset`,
+  );
+  private readonly setStatus = this.database.prepare<[ShipmentStatus, string]>(
+    'UPDATE shipments SET status = ? WHERE id = ?',
+  );
+  private readonly appendEvent = this.database.prepare<ShipmentStatusEvent & { shipmentId: string }>(
+    insertStatusEvent,
   );
 
-  findById(id: string): ShipmentDetail | undefined {
-    const record = this.shipments.get(id);
-    return record ? { ...record.shipment, history: record.history } : undefined;
+  onModuleDestroy(): void {
+    this.database.close();
   }
 
-  updateStatus(id: string, status: ShipmentStatus): ShipmentDetail {
-    const current = this.shipments.get(id);
-    if (!current) {
-      throw new NotFoundException('Shipment not found.');
-    }
-    const fromStatus = current.shipment.status;
-    if (!allowedNextStatuses[fromStatus].includes(status)) {
-      throw new ConflictException(`Cannot change shipment status from ${fromStatus} to ${status}.`);
-    }
+  readonly findById = this.database.transaction((id: string): ShipmentDetail | undefined => {
+    const shipment = this.selectShipment.get(id);
+    return shipment && { ...shipment, history: this.selectHistory.all(id) };
+  });
 
-    const shipment = { ...current.shipment, status };
-    const event: ShipmentStatusEvent = {
-      id: randomUUID(),
-      fromStatus,
-      toStatus: status,
-      changedAt: new Date().toISOString(),
-    };
-    const history = [...current.history, event];
-    this.shipments.set(id, { shipment, history });
-    return { ...shipment, history };
-  }
+  readonly updateStatus = this.database.transaction(
+    (id: string, status: ShipmentStatus): ShipmentDetail => {
+      const current = this.selectShipment.get(id);
+      if (!current) {
+        throw new NotFoundException('Shipment not found.');
+      }
+      const fromStatus = current.status;
+      if (!allowedNextStatuses[fromStatus].includes(status)) {
+        throw new ConflictException(`Cannot change shipment status from ${fromStatus} to ${status}.`);
+      }
 
-  list({ status, query, page, pageSize }: ShipmentsListQuery): ShipmentsListResponse {
-    const search = query?.trim().toLowerCase() ?? '';
-    const matchingShipments = Array.from(this.shipments.values(), ({ shipment }) => shipment).filter(
-      (item) =>
-        (status === undefined || item.status === status) &&
-        (search === '' ||
-          item.trackingNumber.toLowerCase().includes(search) ||
-          item.destinationCity.toLowerCase().includes(search)),
-    );
+      this.setStatus.run(status, id);
+      this.appendEvent.run({
+        id: randomUUID(),
+        shipmentId: id,
+        fromStatus,
+        toStatus: status,
+        changedAt: new Date().toISOString(),
+      });
+      return { ...current, status, history: this.selectHistory.all(id) };
+    },
+  ).immediate;
 
-    const offset = (page - 1) * pageSize;
-    return {
-      items: matchingShipments.slice(offset, offset + pageSize),
-      total: matchingShipments.length,
-      page,
-      pageSize,
-    };
-  }
+  readonly list = this.database.transaction(
+    ({ status, query, page, pageSize }: ShipmentsListQuery): ShipmentsListResponse => {
+      const filter = { status: status ?? null, search: query?.trim().toLowerCase() ?? '' };
+      const offset = BigInt(page - 1) * BigInt(pageSize);
+      return {
+        items: this.selectShipments.all({ ...filter, limit: pageSize, offset }),
+        total: this.countShipments.get(filter) ?? 0,
+        page,
+        pageSize,
+      };
+    },
+  );
 }
