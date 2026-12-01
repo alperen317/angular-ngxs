@@ -26,6 +26,7 @@ function toLocalDeliveryTime(value: string): string {
 export class ShipmentInputForm {
   readonly initial = input<CreateShipmentInput | null>(null);
   readonly saving = input(false);
+  readonly submitDisabled = input(false);
   readonly errorMessage = input<string | null>(null);
   readonly submitLabel = input.required<string>();
   readonly submitted = output<CreateShipmentInput>();
@@ -58,7 +59,7 @@ export class ShipmentInputForm {
   }
 
   protected submit(): void {
-    if (this.saving()) {
+    if (this.saving() || this.submitDisabled()) {
       return;
     }
     this.form.markAllAsTouched();

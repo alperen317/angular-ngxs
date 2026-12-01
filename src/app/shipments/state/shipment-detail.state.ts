@@ -7,6 +7,7 @@ import { ShipmentsService } from '../data-access/shipments.service';
 import type { ShipmentDetail, ShipmentStatus } from '../shipment.model';
 import {
   LoadShipmentDetail,
+  ReloadShipmentAfterConflict,
   ResetShipmentDetailsEdit,
   SetShipmentArchived,
   UpdateShipmentDetails,
@@ -17,6 +18,14 @@ type SaveStatus = 'idle' | 'saving' | 'refreshing' | 'success' | 'conflict' | 'r
 type SaveMap = Readonly<Partial<Record<string, SaveStatus>>>;
 type SaveMapKey = 'savesById' | 'detailSavesById' | 'archiveSavesById';
 type PendingStatusMap = Readonly<Partial<Record<string, ShipmentStatus>>>;
+
+const saveMapKeys = {
+  status: 'savesById', details: 'detailSavesById', archive: 'archiveSavesById',
+} as const;
+
+function saving(status: SaveStatus | undefined): boolean {
+  return status === 'saving' || status === 'refreshing';
+}
 
 interface ShipmentDetailModel {
   readonly id: string | null;
@@ -77,9 +86,9 @@ export class ShipmentDetailState {
       id,
       shipment: null,
       loadStatus: 'loading',
-      savesById: saveStatus === 'saving' || saveStatus === 'refreshing' ? savesById : otherSaves,
-      detailSavesById: detailsStatus === 'saving' ? detailSavesById : otherDetailSaves,
-      archiveSavesById: archiveStatus === 'saving' ? archiveSavesById : otherArchiveSaves,
+      savesById: saving(saveStatus) ? savesById : otherSaves,
+      detailSavesById: saving(detailsStatus) ? detailSavesById : otherDetailSaves,
+      archiveSavesById: saving(archiveStatus) ? archiveSavesById : otherArchiveSaves,
     });
 
     return this.service.getById(id).pipe(
@@ -100,29 +109,37 @@ export class ShipmentDetailState {
     );
   }
 
+  @Action(ReloadShipmentAfterConflict)
+  reloadAfterConflict(
+    ctx: StateContext<ShipmentDetailModel>,
+    { id, operation }: ReloadShipmentAfterConflict,
+  ): Observable<ShipmentDetail> | void {
+    const state = ctx.getState();
+    const key = saveMapKeys[operation];
+    if (state.id === id && state[key][id] === 'refresh-error' && !this.isSaving(state, id)) {
+      return this.refreshConflict(ctx, key, id);
+    }
+  }
+
   @Action(SetShipmentArchived)
   saveArchive(
     ctx: StateContext<ShipmentDetailModel>,
-    { id, archived }: SetShipmentArchived,
+    { id, archived, version }: SetShipmentArchived,
   ): Observable<ShipmentDetail> | void {
-    if (this.isSaving(ctx.getState(), id)) {
+    const state = ctx.getState();
+    if (this.isSaving(state, id) || state.archiveSavesById[id] === 'refresh-error') {
       return;
     }
 
     this.patchSave(ctx, 'archiveSavesById', id, 'saving');
-    return this.service.setArchived(id, archived).pipe(
-      tap({
-        next: (shipment) => this.patchSave(ctx, 'archiveSavesById', id, 'success', shipment),
-        error: () => this.patchSave(ctx, 'archiveSavesById', id, 'error'),
-      }),
-    );
+    return this.trackSave(ctx, 'archiveSavesById', id, this.service.setArchived(id, archived, version));
   }
 
   @Action(ResetShipmentDetailsEdit)
   resetDetailsEdit(ctx: StateContext<ShipmentDetailModel>, { id }: ResetShipmentDetailsEdit): void {
     const { detailSavesById } = ctx.getState();
     const { [id]: status, ...others } = detailSavesById;
-    if (status && status !== 'saving') {
+    if (status && !saving(status)) {
       ctx.patchState({ detailSavesById: others });
     }
   }
@@ -130,25 +147,21 @@ export class ShipmentDetailState {
   @Action(UpdateShipmentDetails)
   saveDetails(
     ctx: StateContext<ShipmentDetailModel>,
-    { id, changes }: UpdateShipmentDetails,
+    { id, changes, version }: UpdateShipmentDetails,
   ): Observable<ShipmentDetail> | void {
-    if (this.isSaving(ctx.getState(), id)) {
+    const state = ctx.getState();
+    if (this.isSaving(state, id) || state.detailSavesById[id] === 'refresh-error') {
       return;
     }
 
     this.patchSave(ctx, 'detailSavesById', id, 'saving');
-    return this.service.updateDetails(id, changes).pipe(
-      tap({
-        next: (shipment) => this.patchSave(ctx, 'detailSavesById', id, 'success', shipment),
-        error: () => this.patchSave(ctx, 'detailSavesById', id, 'error'),
-      }),
-    );
+    return this.trackSave(ctx, 'detailSavesById', id, this.service.updateDetails(id, changes, version));
   }
 
   @Action(UpdateShipmentStatus)
   save(
     ctx: StateContext<ShipmentDetailModel>,
-    { id, status }: UpdateShipmentStatus,
+    { id, status, version }: UpdateShipmentStatus,
   ): Observable<ShipmentDetail> | void {
     const state = ctx.getState();
     if (this.isSaving(state, id) || state.savesById[id] === 'refresh-error') {
@@ -159,49 +172,72 @@ export class ShipmentDetailState {
       ...state.pendingStatusesById,
       [id]: status,
     });
-    return this.service.updateStatus(id, status).pipe(
-      tap((shipment) => this.finishStatusSave(ctx, id, 'success', shipment)),
+    return this.trackSave(ctx, 'savesById', id, this.service.updateStatus(id, status, version));
+  }
+
+  private trackSave(
+    ctx: StateContext<ShipmentDetailModel>,
+    key: SaveMapKey,
+    id: string,
+    request: Observable<ShipmentDetail>,
+  ): Observable<ShipmentDetail> {
+    return request.pipe(
+      tap((shipment) => this.finishSave(ctx, key, id, 'success', shipment)),
       catchError((error: unknown) => {
-        const current = ctx.getState();
         if (!(error instanceof HttpErrorResponse) || error.status !== 409) {
-          this.finishStatusSave(ctx, id, 'error');
+          this.finishSave(ctx, key, id, 'error');
           return throwError(() => error);
         }
-        if (current.id !== id) {
-          this.finishStatusSave(ctx, id, 'conflict');
+        if (ctx.getState().id !== id) {
+          this.finishSave(ctx, key, id, 'conflict');
           return throwError(() => error);
         }
 
-        this.finishStatusSave(ctx, id, 'refreshing');
-        return this.service.getById(id).pipe(
-          tap((shipment) => {
-            const latest = ctx.getState();
-            const refresh = latest.shipment === current.shipment ? shipment : undefined;
-            this.patchSave(ctx, 'savesById', id, 'conflict', refresh);
-          }),
-          catchError(() => {
-            this.patchSave(ctx, 'savesById', id, 'refresh-error');
-            return EMPTY;
-          }),
+        return this.refreshConflict(ctx, key, id).pipe(
+          catchError(() => EMPTY),
           concatWith(throwError(() => error)),
         );
       }),
     );
   }
 
-  private isSaving(state: ShipmentDetailModel, id: string): boolean {
-    return state.savesById[id] === 'saving' || state.savesById[id] === 'refreshing' ||
-      state.detailSavesById[id] === 'saving' || state.archiveSavesById[id] === 'saving';
+  private refreshConflict(
+    ctx: StateContext<ShipmentDetailModel>,
+    key: SaveMapKey,
+    id: string,
+  ): Observable<ShipmentDetail> {
+    const previous = ctx.getState().shipment;
+    this.finishSave(ctx, key, id, 'refreshing');
+    return this.service.getById(id).pipe(
+      tap({
+        next: (shipment) => {
+          const latest = ctx.getState();
+          const refresh = latest.shipment === previous ? shipment : undefined;
+          this.patchSave(ctx, key, id, 'conflict', refresh);
+        },
+        error: () => this.patchSave(ctx, key, id, 'refresh-error'),
+      }),
+    );
   }
 
-  private finishStatusSave(
+  private isSaving(state: ShipmentDetailModel, id: string): boolean {
+    return saving(state.savesById[id]) || saving(state.detailSavesById[id]) ||
+      saving(state.archiveSavesById[id]);
+  }
+
+  private finishSave(
     ctx: StateContext<ShipmentDetailModel>,
+    key: SaveMapKey,
     id: string,
     status: SaveStatus,
     shipment?: ShipmentDetail,
   ): void {
-    const { [id]: pending, ...remaining } = ctx.getState().pendingStatusesById;
-    this.patchSave(ctx, 'savesById', id, status, shipment, remaining);
+    if (key === 'savesById') {
+      const { [id]: pending, ...remaining } = ctx.getState().pendingStatusesById;
+      this.patchSave(ctx, key, id, status, shipment, remaining);
+    } else {
+      this.patchSave(ctx, key, id, status, shipment);
+    }
   }
 
   private patchSave(

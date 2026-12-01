@@ -60,6 +60,7 @@ function generateMockShipments(configuredCount, sampleShipments) {
       ...shipment,
       estimatedDeliveryAt: new Date(estimatedDelivery).toISOString(),
       archivedAt: null,
+      version: 1,
       history,
     };
   });

@@ -37,14 +37,24 @@
       </div>
     </dl>
 
-    @if (!shipment.archivedAt) {
+    @if (!shipment.archivedAt || editingShipment()) {
       <section class="details-edit" aria-labelledby="edit-details-heading">
         <h2 id="edit-details-heading">Shipment details</h2>
         @if (editingShipment(); as original) {
+          @if (detailSaveStatus() === 'refreshing') {
+            <p role="status">The shipment changed on the server. Loading the latest details...</p>
+          } @else if (detailSaveStatus() === 'conflict') {
+            <p role="alert">The latest details are shown above. Review them before saving your draft again.</p>
+          } @else if (detailSaveStatus() === 'refresh-error') {
+            <p role="alert">The latest details could not be loaded. Reload the shipment before saving your draft.</p>
+            <button mat-stroked-button type="button" [disabled]="mutationPending()"
+              (click)="reloadAfterConflict(shipment.id, 'details')">Reload latest details</button>
+          }
           <app-shipment-input-form
             submitLabel="Save details"
             [initial]="original"
             [saving]="detailSaveStatus() === 'saving'"
+            [submitDisabled]="!!shipment.archivedAt || mutationPending() || detailSaveStatus() === 'refresh-error'"
             [errorMessage]="detailSaveStatus() === 'error' ? 'The shipment details could not be saved. Try again.' : null"
             (submitted)="saveDetails($event)"
             (cancelled)="closeEdit()"
@@ -54,11 +64,13 @@
             <p role="status">Shipment details updated.</p>
           }
           <button mat-stroked-button type="button"
-            [disabled]="statusSavePending() || detailSaveStatus() === 'saving' || archiveSaveStatus() === 'saving'"
+            [disabled]="mutationPending()"
             (click)="openEdit(shipment)">Edit details</button>
         }
       </section>
+    }
 
+    @if (!shipment.archivedAt) {
       <section class="status-update" aria-labelledby="update-status-heading">
         <h2 id="update-status-heading">Update status</h2>
         @if (saveStatus() === 'saving') {
@@ -71,8 +83,8 @@
           <p role="status">The shipment changed on the server. The latest status is shown.</p>
         } @else if (saveStatus() === 'refresh-error') {
           <p role="alert">The latest status could not be loaded. Reload the shipment before trying again.</p>
-          <button mat-stroked-button type="button" [disabled]="editingShipment() !== null || archiveSaveStatus() === 'saving'"
-            (click)="load(shipment.id)">Reload shipment</button>
+          <button mat-stroked-button type="button" [disabled]="mutationPending()"
+            (click)="reloadAfterConflict(shipment.id, 'status')">Reload shipment</button>
         } @else if (saveStatus() === 'error') {
           <p role="alert">The status could not be saved. Try again.</p>
         }
@@ -90,9 +102,8 @@
             <button
               mat-flat-button
               type="submit"
-              [disabled]="statusControl.value === null || statusSavePending() ||
-                saveStatus() === 'refresh-error' || editingShipment() !== null || detailSaveStatus() === 'saving' ||
-                archiveSaveStatus() === 'saving'"
+              [disabled]="statusControl.value === null || mutationPending() ||
+                saveStatus() === 'refresh-error' || editingShipment() !== null"
             >
               Save status
             </button>
@@ -107,6 +118,14 @@
       <h2 id="shipment-archive-heading">Archive</h2>
       @if (archiveSaveStatus() === 'saving') {
         <p role="status">{{ shipment.archivedAt ? 'Restoring shipment...' : 'Archiving shipment...' }}</p>
+      } @else if (archiveSaveStatus() === 'refreshing') {
+        <p role="status">The shipment changed on the server. Checking the latest archive state...</p>
+      } @else if (archiveSaveStatus() === 'conflict') {
+        <p role="status">The shipment changed on the server. Review its current archive state.</p>
+      } @else if (archiveSaveStatus() === 'refresh-error') {
+        <p role="alert">The archive state could not be loaded. Reload the shipment before trying again.</p>
+        <button mat-stroked-button type="button" [disabled]="mutationPending()"
+          (click)="reloadAfterConflict(shipment.id, 'archive')">Reload archive state</button>
       } @else if (archiveSaveStatus() === 'error') {
         <p role="alert">The archive change could not be saved. Try again.</p>
       } @else if (shipment.archivedAt) {
@@ -115,8 +134,8 @@
         <p role="status">Shipment restored.</p>
       }
       <button mat-stroked-button type="button"
-        [disabled]="editingShipment() !== null || statusSavePending() ||
-          detailSaveStatus() === 'saving' || archiveSaveStatus() === 'saving'"
+        [disabled]="(editingShipment() !== null && !shipment.archivedAt) || mutationPending() ||
+          archiveSaveStatus() === 'refresh-error'"
         (click)="setArchived(shipment.id, !shipment.archivedAt)">
         {{ shipment.archivedAt ? 'Restore shipment' : 'Archive shipment' }}
       </button>

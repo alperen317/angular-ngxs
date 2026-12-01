@@ -38,6 +38,13 @@ function parseWarehouse(input: unknown): string {
   return input;
 }
 
+function parseVersion(input: unknown): number {
+  if (typeof input !== 'number' || !Number.isSafeInteger(input) || input < 1) {
+    throw new BadRequestException('Provide the positive integer version from the shipment detail.');
+  }
+  return input;
+}
+
 function parseCity(input: unknown): string {
   const city = typeof input === 'string' ? input.trim() : '';
   if (!city || city.length > 80) {
@@ -165,21 +172,23 @@ export class ShipmentsController {
   updateStatus(
     @Param('id') id: string,
     @Body('status', new ParseEnumPipe(shipmentStatuses)) status: ShipmentStatus,
+    @Body('version') version: unknown,
   ): ShipmentDetail {
-    return this.shipments.updateStatus(id, status);
+    return this.shipments.updateStatus(id, status, parseVersion(version));
   }
 
   @Patch(':id/archive')
   setArchived(@Param('id') id: string, @Body() body: unknown): ShipmentDetail {
-    const { archived } = readShipmentPayload(body);
+    const { archived, version } = readShipmentPayload(body);
     if (typeof archived !== 'boolean') {
       throw new BadRequestException('Provide an archived boolean.');
     }
-    return this.shipments.setArchived(id, archived);
+    return this.shipments.setArchived(id, archived, parseVersion(version));
   }
 
   @Patch(':id')
   updateDetails(@Param('id') id: string, @Body() body: unknown): ShipmentDetail {
-    return this.shipments.updateDetails(id, parseDetailsPatch(body));
+    const { version, ...changes } = readShipmentPayload(body);
+    return this.shipments.updateDetails(id, parseDetailsPatch(changes), parseVersion(version));
   }
 }

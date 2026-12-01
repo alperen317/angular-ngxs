@@ -219,7 +219,7 @@ route bundles.
 
 ## Step 23: Update shipment status through the API
 
-Send a status to `PATCH /api/shipments/:id/status`. On success, the API
+Send a status and the shipment's current version to `PATCH /api/shipments/:id/status`. On success, the API
 returns the updated shipment, and subsequent list and detail requests reflect
 the change.
 
@@ -233,7 +233,7 @@ the change.
 ```sh
 curl -X PATCH "http://127.0.0.1:3001/api/shipments/shipment-101/status" \
   -H "Content-Type: application/json" \
-  -d '{"status":"DELIVERED"}'
+  -d '{"status":"DELIVERED","version":1}'
 ```
 
 An invalid status returns HTTP 400, an unknown ID returns HTTP 404, and a
@@ -338,7 +338,7 @@ with its values ready for a retry.
 
 ## Step 34: Update shipment details through the API
 
-`PATCH /api/shipments/:id` accepts one or more editable fields:
+`PATCH /api/shipments/:id` accepts the current `version` and one or more editable fields:
 `destinationCity`, `originWarehouseId`, and `estimatedDeliveryAt`. A changed
 estimate must be in the future. The response contains the updated details
 and existing status history. An unknown shipment returns HTTP 404.
@@ -373,9 +373,10 @@ this scope before counting and paging.
 
 From detail, choose **Archive shipment** or **Restore shipment**. The
 `SetShipmentArchived` action sends `PATCH /api/shipments/:id/archive` with
-`{ "archived": true }` or `{ "archived": false }`. The detail stays available
+`{ "archived": true, "version": 1 }` or `{ "archived": false, "version": 2 }`. The detail stays available
 with its status and history. Restore an archived shipment to edit its details
-or update its status. Repeating the same archive request preserves its timestamp.
+or update its status. Repeating the same archive setting with the current
+version preserves its timestamp.
 SQLite upgrades existing databases in place.
 
 ## Step 38: Filter by warehouse, delivery dates, and overdue status
@@ -389,6 +390,19 @@ The URL stores `warehouseId`, `deliveryFrom`, `deliveryTo`, and `overdue=true`.
 Date bounds use inclusive calendar days in UTC+3. The API applies these
 filters before calculating the total and page. Inspect the `delivery` payload
 of `[Shipments] Load Shipments` in Redux DevTools.
+
+## Step 39: Reject stale shipment writes
+
+Shipment details include a numeric `version`. Send the version from the last
+detail response when updating status, editing details, or changing archive
+state. Each change advances the version. SQLite checks the expected version
+inside the write transaction before changing the shipment or writing history.
+Existing databases gain an initial version of 1 on upgrade.
+
+Open the same shipment in two tabs and edit both. Save the first tab, then
+try saving the second. The stale write returns HTTP 409. The second tab loads
+the latest server data and keeps the form draft. Review the saved values above
+the form before submitting the draft again.
 
 ## Verification
 

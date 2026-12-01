@@ -23,7 +23,7 @@
     <p class="shipment-error" role="alert">{{ message }}</p>
   }
   <div class="shipment-actions">
-    <button mat-flat-button type="submit" [disabled]="saving()">
+    <button mat-flat-button type="submit" [disabled]="saving() || submitDisabled()">
       {{ saving() ? 'Saving...' : submitLabel() }}
     </button>
     <button mat-button type="button" [disabled]="saving()" (click)="cancelled.emit()">Cancel</button>

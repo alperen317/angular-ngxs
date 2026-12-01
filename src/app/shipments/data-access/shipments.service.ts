@@ -24,18 +24,19 @@ export class ShipmentsService {
     return this.http.get<ShipmentDetail>(`/api/shipments/${encodeURIComponent(id)}`);
   }
 
-  updateDetails(id: string, changes: UpdateShipmentDetailsInput): Observable<ShipmentDetail> {
-    return this.http.patch<ShipmentDetail>(`/api/shipments/${encodeURIComponent(id)}`, changes);
+  updateDetails(id: string, changes: UpdateShipmentDetailsInput, version: number): Observable<ShipmentDetail> {
+    return this.http.patch<ShipmentDetail>(`/api/shipments/${encodeURIComponent(id)}`, { ...changes, version });
   }
 
-  updateStatus(id: string, status: ShipmentStatus): Observable<ShipmentDetail> {
+  updateStatus(id: string, status: ShipmentStatus, version: number): Observable<ShipmentDetail> {
     return this.http.patch<ShipmentDetail>(`/api/shipments/${encodeURIComponent(id)}/status`, {
       status,
+      version,
     });
   }
 
-  setArchived(id: string, archived: boolean): Observable<ShipmentDetail> {
-    return this.http.patch<ShipmentDetail>(`/api/shipments/${encodeURIComponent(id)}/archive`, { archived });
+  setArchived(id: string, archived: boolean, version: number): Observable<ShipmentDetail> {
+    return this.http.patch<ShipmentDetail>(`/api/shipments/${encodeURIComponent(id)}/archive`, { archived, version });
   }
 
   list(

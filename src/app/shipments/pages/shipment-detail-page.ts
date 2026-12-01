@@ -19,6 +19,7 @@ import {
 } from '../shipment.model';
 import {
   LoadShipmentDetail,
+  ReloadShipmentAfterConflict,
   ResetShipmentDetailsEdit,
   SetShipmentArchived,
   UpdateShipmentDetails,
@@ -56,6 +57,15 @@ export class ShipmentDetailPage {
   );
   protected readonly detailSaveStatus = this.store.selectSignal(ShipmentDetailState.detailSaveStatus);
   protected readonly archiveSaveStatus = this.store.selectSignal(ShipmentDetailState.archiveSaveStatus);
+  protected readonly detailSavePending = computed(() =>
+    this.detailSaveStatus() === 'saving' || this.detailSaveStatus() === 'refreshing',
+  );
+  protected readonly archiveSavePending = computed(() =>
+    this.archiveSaveStatus() === 'saving' || this.archiveSaveStatus() === 'refreshing',
+  );
+  protected readonly mutationPending = computed(() =>
+    this.statusSavePending() || this.detailSavePending() || this.archiveSavePending(),
+  );
   protected readonly editingShipment = signal<ShipmentDetail | null>(null);
   protected readonly statusLabels = shipmentStatusLabels;
   protected readonly statusControl = new FormControl<ShipmentStatus | null>(null);
@@ -104,8 +114,9 @@ export class ShipmentDetailPage {
 
   protected saveDetails(draft: CreateShipmentInput): void {
     const original = this.editingShipment();
-    if (!original || this.detailSaveStatus() === 'saving' || this.statusSavePending() ||
-        this.archiveSaveStatus() === 'saving') {
+    const current = this.shipment();
+    if (!original || !current || current.id !== original.id || current.archivedAt ||
+        this.mutationPending() || this.detailSaveStatus() === 'refresh-error') {
       return;
     }
     const changes: UpdateShipmentDetailsInput = {
@@ -123,7 +134,7 @@ export class ShipmentDetailPage {
       this.closeEdit();
       return;
     }
-    this.store.dispatch(new UpdateShipmentDetails(original.id, changes))
+    this.store.dispatch(new UpdateShipmentDetails(original.id, changes, current.version))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -137,31 +148,36 @@ export class ShipmentDetailPage {
   }
 
   protected setArchived(id: string, archived: boolean): void {
-    if (this.editingShipment() || this.statusSavePending() || this.detailSaveStatus() === 'saving' ||
-        this.archiveSaveStatus() === 'saving') {
+    const shipment = this.shipment();
+    if (!shipment || shipment.id !== id || this.mutationPending() ||
+        this.archiveSaveStatus() === 'refresh-error' || (this.editingShipment() && !shipment.archivedAt)) {
       return;
     }
-    this.store.dispatch(new SetShipmentArchived(id, archived)).subscribe({
+    this.store.dispatch(new SetShipmentArchived(id, archived, shipment.version)).subscribe({
       // A failed request leaves the shipment and its previous archive setting in place.
       error: () => {},
     });
   }
 
+  protected reloadAfterConflict(id: string, operation: ReloadShipmentAfterConflict['operation']): void {
+    this.store.dispatch(new ReloadShipmentAfterConflict(id, operation)).subscribe({ error: () => {} });
+  }
+
   protected save(id: string): void {
     const status = this.statusControl.value;
+    const shipment = this.shipment();
     if (
+      !shipment || shipment.id !== id || shipment.archivedAt ||
       status === null ||
-      this.statusSavePending() ||
+      this.mutationPending() ||
       this.saveStatus() === 'refresh-error' ||
       this.editingShipment() !== null ||
-      this.detailSaveStatus() === 'saving' ||
-      this.archiveSaveStatus() === 'saving' ||
       !this.nextStatuses().includes(status)
     ) {
       return;
     }
 
-    this.store.dispatch(new UpdateShipmentStatus(id, status)).subscribe({
+    this.store.dispatch(new UpdateShipmentStatus(id, status, shipment.version)).subscribe({
       // The form stays populated when the request fails.
       error: () => {},
     });

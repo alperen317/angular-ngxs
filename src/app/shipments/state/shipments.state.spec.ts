@@ -70,7 +70,7 @@ describe('CreateShipment', () => {
       destinationCity: shipment.destinationCity,
       estimatedDeliveryAt: shipment.estimatedDeliveryAt,
     };
-    const created: ShipmentDetail = { ...shipment, status: 'PREPARING', history: [] };
+    const created: ShipmentDetail = { ...shipment, status: 'PREPARING', version: 1, history: [] };
 
     store.dispatch(new CreateShipment(input));
     store.dispatch(new CreateShipment(input));

@@ -12,6 +12,7 @@ export class UpdateShipmentStatus {
   constructor(
     public readonly id: string,
     public readonly status: ShipmentStatus,
+    public readonly version: number,
   ) {}
 }
 
@@ -21,6 +22,7 @@ export class UpdateShipmentDetails {
   constructor(
     public readonly id: string,
     public readonly changes: UpdateShipmentDetailsInput,
+    public readonly version: number,
   ) {}
 }
 
@@ -33,5 +35,18 @@ export class ResetShipmentDetailsEdit {
 export class SetShipmentArchived {
   static readonly type = '[Shipment Detail] Set Shipment Archived';
 
-  constructor(public readonly id: string, public readonly archived: boolean) {}
+  constructor(
+    public readonly id: string,
+    public readonly archived: boolean,
+    public readonly version: number,
+  ) {}
+}
+
+export class ReloadShipmentAfterConflict {
+  static readonly type = '[Shipment Detail] Reload Shipment After Conflict';
+
+  constructor(
+    public readonly id: string,
+    public readonly operation: 'status' | 'details' | 'archive',
+  ) {}
 }

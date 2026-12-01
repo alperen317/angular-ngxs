@@ -16,7 +16,8 @@ const schema = `
     destination_city TEXT NOT NULL,
     estimated_delivery_at TEXT NOT NULL,
     status TEXT NOT NULL CHECK (status IN (${statusValues})),
-    archived_at TEXT
+    archived_at TEXT,
+    version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1)
   ) STRICT;
 
   CREATE TABLE shipment_status_history (
@@ -33,9 +34,11 @@ const schema = `
 
 export const insertShipment = `
   INSERT INTO shipments (
-    id, tracking_number, origin_warehouse_id, destination_city, estimated_delivery_at, status, archived_at
+    id, tracking_number, origin_warehouse_id, destination_city, estimated_delivery_at, status,
+    archived_at, version
   ) VALUES (
-    @id, @trackingNumber, @originWarehouseId, @destinationCity, @estimatedDeliveryAt, @status, @archivedAt
+    @id, @trackingNumber, @originWarehouseId, @destinationCity, @estimatedDeliveryAt, @status,
+    @archivedAt, @version
   )
 `;
 
@@ -59,12 +62,15 @@ export function openShipmentDatabase(
     database.function('lower_city', { deterministic: true }, (city) => String(city).toLowerCase());
     database.transaction(() => {
       const version = database.pragma('user_version', { simple: true });
-      if (version === 2) {
+      if (version === 3) {
         return;
       }
       if (version === 1) {
         database.exec('ALTER TABLE shipments ADD COLUMN archived_at TEXT');
-        database.pragma('user_version = 2');
+      }
+      if (version === 1 || version === 2) {
+        database.exec('ALTER TABLE shipments ADD COLUMN version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1)');
+        database.pragma('user_version = 3');
         return;
       }
       if (version !== 0) {
@@ -74,13 +80,13 @@ export function openShipmentDatabase(
       database.exec(schema);
       const insertShipmentRow = database.prepare(insertShipment);
       const insertEvent = database.prepare(insertStatusEvent);
-      for (const { history, archivedAt = null, ...shipment } of loadSeed()) {
-        insertShipmentRow.run({ ...shipment, archivedAt });
+      for (const { history, archivedAt = null, version = 1, ...shipment } of loadSeed()) {
+        insertShipmentRow.run({ ...shipment, archivedAt, version });
         for (const event of history) {
           insertEvent.run({ ...event, shipmentId: shipment.id });
         }
       }
-      database.pragma('user_version = 2');
+      database.pragma('user_version = 3');
     }).immediate();
     return database;
   } catch (error) {
