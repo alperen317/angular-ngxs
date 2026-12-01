@@ -19,6 +19,7 @@ export interface ShipmentActivityEntry {
   readonly timestamp: number;
   readonly duration: number | null;
   readonly before: Snapshot;
+  readonly during: Snapshot | null;
   readonly after: Snapshot | null;
   readonly error: string | null;
 }
@@ -57,10 +58,21 @@ export class ShipmentActivity {
       timestamp: Date.now(),
       duration: null,
       before: this.snapshot(action),
+      during: null,
       after: null,
       error: null,
     };
     this.activity.update((entries) => [entry, ...entries.slice(0, activityLimit - 1)]);
+    // The synchronous handler writes loading and optimistic values after DISPATCHED.
+    queueMicrotask(() => {
+      if (this.pending.get(action)?.id !== id) {
+        return;
+      }
+      const during = this.snapshot(action);
+      this.activity.update((entries) =>
+        entries.map((current) => current.id === id ? { ...current, during } : current),
+      );
+    });
   }
 
   private recordOutcome(action: TrackedAction, status: ActionStatus, error?: Error): void {

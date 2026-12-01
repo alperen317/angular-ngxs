@@ -4,6 +4,33 @@
     <p>Last 20 tracked actions · UTC+3</p>
   </header>
 
+  <details class="activity-scenarios">
+    <summary>Practice scenarios</summary>
+    <div class="scenario-controls">
+      <button mat-stroked-button type="button" [attr.aria-pressed]="scenarios.slowList()"
+        (click)="scenarios.slowList.set(!scenarios.slowList())">Slow list requests</button>
+      <button mat-stroked-button type="button" [attr.aria-pressed]="scenarios.nextFailure() === 'list'"
+        (click)="scenarios.nextFailure.set(scenarios.nextFailure() === 'list' ? null : 'list')">
+        Fail next list request
+      </button>
+      <button mat-stroked-button type="button" [attr.aria-pressed]="scenarios.nextFailure() === 'status'"
+        (click)="scenarios.nextFailure.set(scenarios.nextFailure() === 'status' ? null : 'status')">
+        Fail next status save
+      </button>
+    </div>
+    <p role="status">
+      @if (scenarios.nextFailure() === 'list') {
+        Next list request will return HTTP 503. Select Refresh to try it.
+      } @else if (scenarios.nextFailure() === 'status') {
+        Next status save will fail after a short delay. Open a shipment and save a new status.
+      } @else if (scenarios.slowList()) {
+        List requests wait 1.8 seconds. Start a search, then change it while it is pending.
+      } @else {
+        Choose a scenario to practice cancellation, retry, or optimistic rollback.
+      }
+    </p>
+  </details>
+
   @if (selected(); as action) {
     <div class="activity-layout">
       <ol class="activity-events" role="list" aria-label="Action timeline">
@@ -41,22 +68,24 @@
         <h4>State changes</h4>
         @if (action.duration === null) {
           <p>Waiting for the action outcome.</p>
-        } @else if (changes().length) {
+        }
+        @if (changes().length) {
           <table aria-label="State changes">
             <thead>
-              <tr><th scope="col">Field</th><th scope="col">Before</th><th scope="col">After</th></tr>
+              <tr><th scope="col">Field</th><th scope="col">Before</th><th scope="col">During</th><th scope="col">After</th></tr>
             </thead>
             <tbody>
               @for (change of changes(); track change.field) {
                 <tr>
                   <th scope="row"><code>{{ change.field }}</code></th>
-                  <td>{{ (change.before | json) || '—' }}</td>
-                  <td>{{ (change.after | json) || '—' }}</td>
+                  <td>{{ change.before | json }}</td>
+                  <td>{{ change.during === undefined ? '—' : (change.during | json) }}</td>
+                  <td>{{ change.after === undefined ? '—' : (change.after | json) }}</td>
                 </tr>
               }
             </tbody>
           </table>
-        } @else {
+        } @else if (action.duration !== null) {
           <p>No changes in the observed fields.</p>
         }
       </section>

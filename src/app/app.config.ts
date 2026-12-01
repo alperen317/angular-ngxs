@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   ApplicationConfig,
   isDevMode,
@@ -11,6 +11,7 @@ import { provideStore } from '@ngxs/store';
 
 import { routes } from './app.routes';
 import { withShipmentActivity } from './shipments/activity/shipment-activity';
+import { shipmentScenarioInterceptor } from './shipments/activity/shipment-scenarios';
 import { ShipmentDetailState } from './shipments/state/shipment-detail.state';
 import { ShipmentsState } from './shipments/state/shipments.state';
 
@@ -19,7 +20,7 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),
-    provideHttpClient(),
+    provideHttpClient(...(isDevMode() ? [withInterceptors([shipmentScenarioInterceptor])] : [])),
     provideStore(
       [ShipmentsState, ShipmentDetailState],
       { developmentMode: isDevMode() },

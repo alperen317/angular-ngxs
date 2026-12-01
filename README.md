@@ -508,6 +508,22 @@ wait for its action to show `DISPATCHED`. Change the search while that request i
 still pending. The first action should become `CANCELED` and the new request
 should become `SUCCESSFUL` when it completes.
 
+## Step 43: Practice NGXS request scenarios
+
+Open **Practice scenarios** in **NGXS Activity** in development.
+
+- **Slow list requests** delays each list request by 1.8 seconds. Start one search and
+  change the term while it is pending to observe `CANCELED`.
+- **Fail next list request** simulates HTTP 503 for one request. Select **Refresh**,
+  inspect `ERRORED`, and use **Retry loading** to recover.
+- **Fail next status save** simulates a network error for one status update. Open a
+  shipment, choose a new status, and save. Watch the optimistic badge revert.
+  Go back to the list and select the failed action. The **During** column shows the
+  optimistic `pendingStatus`, and **After** shows that it was cleared.
+
+The simulated failures are intercepted in the browser before reaching the API.
+The scenarios reset on page reload.
+
 ## Verification
 
 ```sh
