@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 
-import type { Shipment, ShipmentsListQuery, ShipmentsListResponse } from './shipment.model';
+import type { Shipment, ShipmentStatus, ShipmentsListQuery, ShipmentsListResponse } from './shipment.model';
 
 const sampleShipments: readonly Shipment[] = [
   {
@@ -37,15 +37,40 @@ const sampleShipments: readonly Shipment[] = [
   },
 ];
 
+const allowedNextStatuses: Readonly<Record<ShipmentStatus, readonly ShipmentStatus[]>> = {
+  PREPARING: ['IN_TRANSIT'],
+  IN_TRANSIT: ['DELAYED', 'DELIVERED'],
+  DELAYED: ['IN_TRANSIT', 'DELIVERED'],
+  DELIVERED: [],
+};
+
 @Injectable()
 export class ShipmentsService {
+  private readonly shipments = new Map<string, Shipment>(
+    sampleShipments.map((shipment) => [shipment.id, shipment]),
+  );
+
   findById(id: string): Shipment | undefined {
-    return sampleShipments.find((shipment) => shipment.id === id);
+    return this.shipments.get(id);
+  }
+
+  updateStatus(id: string, status: ShipmentStatus): Shipment {
+    const current = this.findById(id);
+    if (!current) {
+      throw new NotFoundException('Shipment not found.');
+    }
+    if (!allowedNextStatuses[current.status].includes(status)) {
+      throw new ConflictException(`Cannot change shipment status from ${current.status} to ${status}.`);
+    }
+
+    const updated = { ...current, status };
+    this.shipments.set(id, updated);
+    return updated;
   }
 
   list({ status, query, page, pageSize }: ShipmentsListQuery): ShipmentsListResponse {
     const search = query?.trim().toLowerCase() ?? '';
-    const matchingShipments = sampleShipments.filter(
+    const matchingShipments = Array.from(this.shipments.values()).filter(
       (item) =>
         (status === undefined || item.status === status) &&
         (search === '' ||

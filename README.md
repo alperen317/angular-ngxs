@@ -222,6 +222,29 @@ detail request cancels an unfinished request for a previous shipment.
 status, page, and page size. The list and detail pages load through separate
 route bundles.
 
+## Step 23: Update shipment status through the API
+
+Send a status to `PATCH /api/shipments/:id/status`. On success, the API
+returns the updated shipment, and subsequent list and detail requests reflect
+the change.
+
+| Current status | Allowed next statuses |
+| --- | --- |
+| `PREPARING` | `IN_TRANSIT` |
+| `IN_TRANSIT` | `DELAYED`, `DELIVERED` |
+| `DELAYED` | `IN_TRANSIT`, `DELIVERED` |
+| `DELIVERED` | None |
+
+```sh
+curl -X PATCH "http://127.0.0.1:3001/api/shipments/shipment-101/status" \
+  -H "Content-Type: application/json" \
+  -d '{"status":"DELIVERED"}'
+```
+
+An invalid status returns HTTP 400, an unknown ID returns HTTP 404, and a
+disallowed transition returns HTTP 409. This step updates the current
+status in memory. Restarting the backend restores the seeded records.
+
 ## Verification
 
 ```sh

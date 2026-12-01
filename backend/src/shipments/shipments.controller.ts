@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   DefaultValuePipe,
   Get,
@@ -7,6 +8,7 @@ import {
   Param,
   ParseEnumPipe,
   ParseIntPipe,
+  Patch,
   Query,
 } from '@nestjs/common';
 
@@ -51,5 +53,13 @@ export class ShipmentsController {
     }
 
     return shipment;
+  }
+
+  @Patch(':id/status')
+  updateStatus(
+    @Param('id') id: string,
+    @Body('status', new ParseEnumPipe(shipmentStatuses)) status: ShipmentStatus,
+  ): Shipment {
+    return this.shipments.updateStatus(id, status);
   }
 }
