@@ -48,7 +48,11 @@ export class ShipmentDetailPage {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly view = this.store.selectSignal(ShipmentDetailState.view);
+  protected readonly displayedStatus = this.store.selectSignal(ShipmentDetailState.displayedStatus);
   protected readonly saveStatus = this.store.selectSignal(ShipmentDetailState.saveStatus);
+  protected readonly statusSavePending = computed(() =>
+    this.saveStatus() === 'saving' || this.saveStatus() === 'refreshing',
+  );
   protected readonly detailSaveStatus = this.store.selectSignal(ShipmentDetailState.detailSaveStatus);
   protected readonly editingShipment = signal<ShipmentDetail | null>(null);
   protected readonly statusLabels = shipmentStatusLabels;
@@ -98,7 +102,7 @@ export class ShipmentDetailPage {
 
   protected saveDetails(draft: CreateShipmentInput): void {
     const original = this.editingShipment();
-    if (!original || this.detailSaveStatus() === 'saving' || this.saveStatus() === 'saving') {
+    if (!original || this.detailSaveStatus() === 'saving' || this.statusSavePending()) {
       return;
     }
     const changes: UpdateShipmentDetailsInput = {
@@ -131,11 +135,10 @@ export class ShipmentDetailPage {
 
   protected save(id: string): void {
     const status = this.statusControl.value;
-    const saveStatus = this.saveStatus();
     if (
       status === null ||
-      saveStatus === 'saving' ||
-      saveStatus === 'conflict' ||
+      this.statusSavePending() ||
+      this.saveStatus() === 'refresh-error' ||
       this.editingShipment() !== null ||
       this.detailSaveStatus() === 'saving' ||
       !this.nextStatuses().includes(status)

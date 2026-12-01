@@ -243,12 +243,8 @@ disallowed transition returns HTTP 409.
 
 Open `/shipments/shipment-101`, choose **Delivered**, and click **Save status**.
 `UpdateShipmentStatus` sends the PATCH request and records its progress in
-`shipmentDetail.savesById`. A successful response updates the detail. Going
-back to the list loads the records again from the API.
-
-The form retains its selection on request failure. If the API rejects a
-transition with HTTP 409, reload the shipment before trying another transition.
-The backend validates transitions and stores the result.
+`shipmentDetail.savesById`. Going back to the list loads the records again
+from the API. Step 36 adds the optimistic display and conflict recovery.
 
 ## Step 25: Record shipment status history
 
@@ -354,6 +350,20 @@ values, displays the estimate in UTC+3, and sends only the changed fields.
 In Redux DevTools, inspect `UpdateShipmentDetails` and
 `shipmentDetail.detailSavesById`. A successful save refreshes the detail
 from the response. On failure the saved detail and the form draft are preserved.
+
+## Step 36: Show status updates optimistically
+
+**Save status** sets `shipmentDetail.pendingStatusesById[shipmentId]` while
+PATCH is in flight. The status badge reflects this change immediately. The
+saved shipment and its history stay intact until the server responds.
+
+On success the response replaces the saved detail and clears the pending
+status. A request failure clears the pending status and keeps the selected
+transition ready for retry. On HTTP 409 the page loads the latest detail
+automatically. If that reload fails, use **Reload shipment** before retrying.
+
+In Redux DevTools, inspect `[Shipment Detail] Update Shipment Status` and
+compare `pendingStatusesById` with `shipment.status`.
 
 ## Verification
 

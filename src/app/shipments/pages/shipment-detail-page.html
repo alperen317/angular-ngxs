@@ -17,7 +17,7 @@
     <dl class="shipment-facts">
       <div>
         <dt>Status</dt>
-        <dd><span class="shipment-status">{{ statusLabels[shipment.status] }}</span></dd>
+        <dd><span class="shipment-status">{{ statusLabels[displayedStatus() ?? shipment.status] }}</span></dd>
       </div>
       <div>
         <dt>Destination city</dt>
@@ -53,17 +53,23 @@
           <p role="status">Shipment details updated.</p>
         }
         <button mat-stroked-button type="button"
-          [disabled]="saveStatus() === 'saving' || detailSaveStatus() === 'saving'"
+          [disabled]="statusSavePending() || detailSaveStatus() === 'saving'"
           (click)="openEdit(shipment)">Edit details</button>
       }
     </section>
 
     <section class="status-update" aria-labelledby="update-status-heading">
       <h2 id="update-status-heading">Update status</h2>
-      @if (saveStatus() === 'success') {
+      @if (saveStatus() === 'saving') {
+        <p role="status">Saving status...</p>
+      } @else if (saveStatus() === 'refreshing') {
+        <p role="status">The shipment changed on the server. Checking the latest status...</p>
+      } @else if (saveStatus() === 'success') {
         <p role="status">Status updated.</p>
       } @else if (saveStatus() === 'conflict') {
-        <p role="alert">This status change is no longer available. Reload the shipment before trying again.</p>
+        <p role="status">The shipment changed on the server. The latest status is shown.</p>
+      } @else if (saveStatus() === 'refresh-error') {
+        <p role="alert">The latest status could not be loaded. Reload the shipment before trying again.</p>
         <button mat-stroked-button type="button" [disabled]="editingShipment() !== null"
           (click)="load(shipment.id)">Reload shipment</button>
       } @else if (saveStatus() === 'error') {
@@ -83,10 +89,10 @@
           <button
             mat-flat-button
             type="submit"
-            [disabled]="statusControl.value === null || saveStatus() === 'saving' ||
-              saveStatus() === 'conflict' || editingShipment() !== null || detailSaveStatus() === 'saving'"
+            [disabled]="statusControl.value === null || statusSavePending() ||
+              saveStatus() === 'refresh-error' || editingShipment() !== null || detailSaveStatus() === 'saving'"
           >
-            {{ saveStatus() === 'saving' ? 'Saving...' : 'Save status' }}
+            Save status
           </button>
         </form>
       } @else {

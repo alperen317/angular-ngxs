@@ -46,6 +46,7 @@ describe('ShipmentDetailState', () => {
       loadStatus: 'loading',
       savesById: {},
       detailSavesById: {},
+      pendingStatusesById: {},
     });
 
     http.expectOne({ method: 'GET', url: '/api/shipments/shipment-102' }).flush(shipment);
@@ -55,6 +56,7 @@ describe('ShipmentDetailState', () => {
       loadStatus: 'success',
       savesById: {},
       detailSavesById: {},
+      pendingStatusesById: {},
     });
   });
 
@@ -99,6 +101,7 @@ describe('ShipmentDetailState', () => {
     store.dispatch(new UpdateShipmentStatus(shipment.id, 'DELIVERED'));
     store.dispatch(new UpdateShipmentStatus(shipment.id, 'DELIVERED'));
     expect(store.selectSnapshot(ShipmentDetailState.saveStatus)).toBe('saving');
+    expect(store.selectSnapshot(ShipmentDetailState.displayedStatus)).toBe('DELIVERED');
     expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(inTransit);
 
     const request = http.expectOne({ method: 'PATCH', url: '/api/shipments/shipment-102/status' });
@@ -119,6 +122,7 @@ describe('ShipmentDetailState', () => {
     request.flush(updated);
 
     expect(store.selectSnapshot(ShipmentDetailState.saveStatus)).toBe('success');
+    expect(store.selectSnapshot(ShipmentDetailState.view).pendingStatusesById).toEqual({});
     expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(updated);
   });
 
@@ -164,7 +168,27 @@ describe('ShipmentDetailState', () => {
     expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(other);
   });
 
-  it('reports a conflict without replacing the current shipment', () => {
+  it('rolls back after a network error and can retry', () => {
+    const inTransit: Shipment = { ...shipment, status: 'IN_TRANSIT' };
+    store.dispatch(new LoadShipmentDetail(shipment.id));
+    http.expectOne('/api/shipments/shipment-102').flush(inTransit);
+
+    const onError = jasmine.createSpy('onError');
+    store.dispatch(new UpdateShipmentStatus(shipment.id, 'DELIVERED')).subscribe({ error: onError });
+    http.expectOne('/api/shipments/shipment-102/status').error(new ProgressEvent('error'));
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(store.selectSnapshot(ShipmentDetailState.saveStatus)).toBe('error');
+    expect(store.selectSnapshot(ShipmentDetailState.displayedStatus)).toBe('IN_TRANSIT');
+    expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(inTransit);
+    http.expectNone('/api/shipments/shipment-102');
+
+    store.dispatch(new UpdateShipmentStatus(shipment.id, 'DELIVERED'));
+    http.expectOne('/api/shipments/shipment-102/status').flush(shipment);
+    expect(store.selectSnapshot(ShipmentDetailState.displayedStatus)).toBe('DELIVERED');
+    expect(store.selectSnapshot(ShipmentDetailState.saveStatus)).toBe('success');
+  });
+
+  it('rolls back on conflict and automatically loads the latest shipment', () => {
     const inTransit: Shipment = { ...shipment, status: 'IN_TRANSIT' };
     store.dispatch(new LoadShipmentDetail(shipment.id));
     http.expectOne('/api/shipments/shipment-102').flush(inTransit);
@@ -176,9 +200,42 @@ describe('ShipmentDetailState', () => {
       statusText: 'Conflict',
     });
 
-    expect(store.selectSnapshot(ShipmentDetailState.saveStatus)).toBe('conflict');
+    expect(store.selectSnapshot(ShipmentDetailState.saveStatus)).toBe('refreshing');
+    expect(store.selectSnapshot(ShipmentDetailState.displayedStatus)).toBe('IN_TRANSIT');
     expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(inTransit);
+    const latest: ShipmentDetail = { ...inTransit, status: 'DELAYED', history: [] };
+    http.expectOne({ method: 'GET', url: '/api/shipments/shipment-102' }).flush(latest);
+    expect(store.selectSnapshot(ShipmentDetailState.saveStatus)).toBe('conflict');
+    expect(store.selectSnapshot(ShipmentDetailState.displayedStatus)).toBe('DELAYED');
+    expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(latest);
     expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the confirmed detail when refreshing after a conflict fails', () => {
+    const inTransit: Shipment = { ...shipment, status: 'IN_TRANSIT' };
+    store.dispatch(new LoadShipmentDetail(shipment.id));
+    http.expectOne('/api/shipments/shipment-102').flush(inTransit);
+
+    const onError = jasmine.createSpy('onError');
+    store.dispatch(new UpdateShipmentStatus(shipment.id, 'DELIVERED')).subscribe({ error: onError });
+    http.expectOne('/api/shipments/shipment-102/status').flush(null, {
+      status: 409,
+      statusText: 'Conflict',
+    });
+    http.expectOne('/api/shipments/shipment-102').flush(null, {
+      status: 503,
+      statusText: 'Unavailable',
+    });
+    expect(store.selectSnapshot(ShipmentDetailState.saveStatus)).toBe('refresh-error');
+    expect(store.selectSnapshot(ShipmentDetailState.displayedStatus)).toBe('IN_TRANSIT');
+    expect(onError).toHaveBeenCalledTimes(1);
+
+    store.dispatch(new UpdateShipmentStatus(shipment.id, 'DELIVERED'));
+    http.expectNone('/api/shipments/shipment-102/status');
+    store.dispatch(new LoadShipmentDetail(shipment.id));
+    http.expectOne('/api/shipments/shipment-102').flush(shipment);
+    expect(store.selectSnapshot(ShipmentDetailState.saveStatus)).toBe('idle');
+    expect(store.selectSnapshot(ShipmentDetailState.displayedStatus)).toBe('DELIVERED');
   });
 
   it('keeps a pending save when opening another shipment', () => {
@@ -195,6 +252,7 @@ describe('ShipmentDetailState', () => {
     save.flush(shipment);
 
     expect(store.selectSnapshot(ShipmentDetailState.saveStatus)).toBe('idle');
+    expect(store.selectSnapshot(ShipmentDetailState.displayedStatus)).toBe(other.status);
     expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(other);
   });
 });

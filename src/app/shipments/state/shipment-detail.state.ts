@@ -1,10 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Action, Selector, State, type StateContext } from '@ngxs/store';
-import { type Observable, tap } from 'rxjs';
+import { catchError, concatWith, EMPTY, type Observable, tap, throwError } from 'rxjs';
 
 import { ShipmentsService } from '../data-access/shipments.service';
-import type { ShipmentDetail } from '../shipment.model';
+import type { ShipmentDetail, ShipmentStatus } from '../shipment.model';
 import {
   LoadShipmentDetail,
   ResetShipmentDetailsEdit,
@@ -12,9 +12,10 @@ import {
   UpdateShipmentStatus,
 } from './shipment-detail.actions';
 
-type SaveStatus = 'idle' | 'saving' | 'success' | 'conflict' | 'error';
+type SaveStatus = 'idle' | 'saving' | 'refreshing' | 'success' | 'conflict' | 'refresh-error' | 'error';
 type SaveMap = Readonly<Partial<Record<string, SaveStatus>>>;
 type SaveMapKey = 'savesById' | 'detailSavesById';
+type PendingStatusMap = Readonly<Partial<Record<string, ShipmentStatus>>>;
 
 interface ShipmentDetailModel {
   readonly id: string | null;
@@ -22,11 +23,15 @@ interface ShipmentDetailModel {
   readonly loadStatus: 'idle' | 'loading' | 'success' | 'not-found' | 'error';
   readonly savesById: SaveMap;
   readonly detailSavesById: SaveMap;
+  readonly pendingStatusesById: PendingStatusMap;
 }
 
 @State<ShipmentDetailModel>({
   name: 'shipmentDetail',
-  defaults: { id: null, shipment: null, loadStatus: 'idle', savesById: {}, detailSavesById: {} },
+  defaults: {
+    id: null, shipment: null, loadStatus: 'idle', savesById: {}, detailSavesById: {},
+    pendingStatusesById: {},
+  },
 })
 @Injectable()
 export class ShipmentDetailState {
@@ -40,6 +45,11 @@ export class ShipmentDetailState {
   @Selector()
   static saveStatus({ id, savesById }: ShipmentDetailModel): SaveStatus {
     return id === null ? 'idle' : (savesById[id] ?? 'idle');
+  }
+
+  @Selector()
+  static displayedStatus({ shipment, pendingStatusesById }: ShipmentDetailModel): ShipmentStatus | null {
+    return shipment ? (pendingStatusesById[shipment.id] ?? shipment.status) : null;
   }
 
   @Selector()
@@ -59,7 +69,7 @@ export class ShipmentDetailState {
       id,
       shipment: null,
       loadStatus: 'loading',
-      savesById: saveStatus === 'saving' ? savesById : otherSaves,
+      savesById: saveStatus === 'saving' || saveStatus === 'refreshing' ? savesById : otherSaves,
       detailSavesById: detailsStatus === 'saving' ? detailSavesById : otherDetailSaves,
     });
 
@@ -113,25 +123,58 @@ export class ShipmentDetailState {
     ctx: StateContext<ShipmentDetailModel>,
     { id, status }: UpdateShipmentStatus,
   ): Observable<ShipmentDetail> | void {
-    if (this.isSaving(ctx.getState(), id)) {
+    const state = ctx.getState();
+    if (this.isSaving(state, id) || state.savesById[id] === 'refresh-error') {
       return;
     }
 
-    this.patchSave(ctx, 'savesById', id, 'saving');
+    this.patchSave(ctx, 'savesById', id, 'saving', undefined, {
+      ...state.pendingStatusesById,
+      [id]: status,
+    });
     return this.service.updateStatus(id, status).pipe(
-      tap({
-        next: (shipment) => this.patchSave(ctx, 'savesById', id, 'success', shipment),
-        error: (error: unknown) => {
-          const saveStatus =
-            error instanceof HttpErrorResponse && error.status === 409 ? 'conflict' : 'error';
-          this.patchSave(ctx, 'savesById', id, saveStatus);
-        },
+      tap((shipment) => this.finishStatusSave(ctx, id, 'success', shipment)),
+      catchError((error: unknown) => {
+        const current = ctx.getState();
+        if (!(error instanceof HttpErrorResponse) || error.status !== 409) {
+          this.finishStatusSave(ctx, id, 'error');
+          return throwError(() => error);
+        }
+        if (current.id !== id) {
+          this.finishStatusSave(ctx, id, 'conflict');
+          return throwError(() => error);
+        }
+
+        this.finishStatusSave(ctx, id, 'refreshing');
+        return this.service.getById(id).pipe(
+          tap((shipment) => {
+            const latest = ctx.getState();
+            const refresh = latest.shipment === current.shipment ? shipment : undefined;
+            this.patchSave(ctx, 'savesById', id, 'conflict', refresh);
+          }),
+          catchError(() => {
+            this.patchSave(ctx, 'savesById', id, 'refresh-error');
+            return EMPTY;
+          }),
+          concatWith(throwError(() => error)),
+        );
       }),
     );
   }
 
   private isSaving(state: ShipmentDetailModel, id: string): boolean {
-    return state.savesById[id] === 'saving' || state.detailSavesById[id] === 'saving';
+    return state.savesById[id] === 'saving' || state.savesById[id] === 'refreshing' ||
+      state.detailSavesById[id] === 'saving';
+  }
+
+  private finishStatusSave(
+    ctx: StateContext<ShipmentDetailModel>,
+    id: string,
+    status: SaveStatus,
+    shipment?: ShipmentDetail,
+  ): void {
+    const { [id]: pending, ...remaining } = ctx.getState().pendingStatusesById;
+    this.patchSave(ctx, 'savesById', id, status, shipment, remaining);
   }
 
   private patchSave(
@@ -140,9 +183,10 @@ export class ShipmentDetailState {
     id: string,
     status: SaveStatus,
     shipment?: ShipmentDetail,
+    pendingStatusesById = ctx.getState().pendingStatusesById,
   ): void {
     const state = ctx.getState();
-    const saves = { [key]: { ...state[key], [id]: status } };
+    const saves = { [key]: { ...state[key], [id]: status }, pendingStatusesById };
     if (shipment && state.id === id) {
       ctx.patchState({ ...saves, shipment, loadStatus: 'success' });
     } else {

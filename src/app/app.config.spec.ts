@@ -17,6 +17,7 @@ describe('Application store', () => {
       },
       shipmentDetail: {
         id: null, shipment: null, loadStatus: 'idle', savesById: {}, detailSavesById: {},
+        pendingStatusesById: {},
       },
     });
   });
