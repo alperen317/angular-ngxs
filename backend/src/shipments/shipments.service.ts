@@ -26,14 +26,16 @@ const shipmentColumns = `
   destination_city AS destinationCity, estimated_delivery_at AS estimatedDeliveryAt, status
 `;
 
+const overdueCondition = `status != @deliveredStatus
+  AND julianday(estimated_delivery_at) < julianday(@now)`;
+
 const shipmentFilter = `
   WHERE (archived_at IS NOT NULL) = @archived
     AND (@status IS NULL OR status = @status)
     AND (@warehouseId IS NULL OR origin_warehouse_id = @warehouseId)
     AND (@deliveryFrom IS NULL OR date(estimated_delivery_at, '+03:00') >= @deliveryFrom)
     AND (@deliveryTo IS NULL OR date(estimated_delivery_at, '+03:00') <= @deliveryTo)
-    AND (@overdueBefore IS NULL OR
-      (status != @deliveredStatus AND julianday(estimated_delivery_at) < julianday(@overdueBefore)))
+    AND (@overdueOnly = 0 OR (${overdueCondition}))
     AND (@search = '' OR instr(lower(tracking_number), @search) > 0
       OR instr(lower_city(destination_city), @search) > 0)
 `;
@@ -44,7 +46,8 @@ interface ShipmentFilter {
   readonly warehouseId: string | null;
   readonly deliveryFrom: string | null;
   readonly deliveryTo: string | null;
-  readonly overdueBefore: string | null;
+  readonly overdueOnly: 0 | 1;
+  readonly now: string;
   readonly deliveredStatus: ShipmentStatus;
   readonly search: string;
 }
@@ -70,9 +73,10 @@ export class ShipmentsService implements OnModuleDestroy {
     `SELECT id, from_status AS fromStatus, to_status AS toStatus, changed_at AS changedAt
      FROM shipment_status_history WHERE shipment_id = ? ORDER BY position`,
   );
-  private readonly countShipments = this.database.prepare<ShipmentFilter, number>(
-    `SELECT count(*) FROM shipments ${shipmentFilter}`,
-  ).pluck();
+  private readonly summarizeShipments = this.database.prepare<
+    ShipmentFilter, { status: ShipmentStatus; count: number; overdue: number }
+  >(`SELECT status, count(*) AS count, count(CASE WHEN ${overdueCondition} THEN 1 END) AS overdue
+      FROM shipments ${shipmentFilter} GROUP BY status`);
   private readonly selectShipments = this.database.prepare<ShipmentPage, Shipment>(
     `SELECT ${shipmentColumns} FROM shipments ${shipmentFilter}
      ORDER BY position LIMIT @limit OFFSET @offset`,
@@ -178,16 +182,30 @@ export class ShipmentsService implements OnModuleDestroy {
         warehouseId: warehouseId ?? null,
         deliveryFrom: deliveryFrom ?? null,
         deliveryTo: deliveryTo ?? null,
-        overdueBefore: overdue ? new Date().toISOString() : null,
+        overdueOnly: overdue ? 1 : 0,
+        now: new Date().toISOString(),
         deliveredStatus: shipmentStatuses.DELIVERED,
         search: query.query?.trim().toLowerCase() ?? '',
       };
       const offset = BigInt(page - 1) * BigInt(pageSize);
+      // Keep the status distribution available when a status drill-down is selected.
+      const groups = this.summarizeShipments.all({ ...filter, status: null });
+      const counts: Record<ShipmentStatus, number> = {
+        PREPARING: 0, IN_TRANSIT: 0, DELAYED: 0, DELIVERED: 0,
+      };
+      let scopeTotal = 0;
+      let overdueCount = 0;
+      for (const group of groups) {
+        counts[group.status] = group.count;
+        scopeTotal += group.count;
+        overdueCount += group.overdue;
+      }
       return {
         items: this.selectShipments.all({ ...filter, limit: pageSize, offset }),
-        total: this.countShipments.get(filter) ?? 0,
+        total: status ? counts[status] : scopeTotal,
         page,
         pageSize,
+        summary: { counts, overdue: overdueCount },
       };
     },
   );

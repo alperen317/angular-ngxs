@@ -1,0 +1,130 @@
+.operations {
+  padding: 0.875rem 1rem;
+  border-block-end: 1px solid var(--shipment-border);
+  background: var(--shipment-surface-muted);
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.125rem 1rem;
+}
+
+h2,
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+h2 {
+  font: var(--mat-sys-title-medium);
+}
+
+header p {
+  font: var(--mat-sys-body-small);
+}
+
+header p,
+dt,
+.overview-message {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.overview {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) minmax(0, 3fr);
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  margin-block-start: 0.5rem;
+}
+
+.overview-totals {
+  display: flex;
+  gap: 1.125rem;
+
+  dt {
+    font: var(--mat-sys-label-medium);
+  }
+
+  dd {
+    font: var(--mat-sys-headline-small);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.overdue-total {
+  color: #78400a;
+}
+
+.status-bars {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.125rem 0.75rem;
+
+  button {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.25rem;
+    min-height: 2.75rem;
+    align-content: center;
+    padding: 0.3125rem 0.5rem;
+    border: 1px solid transparent;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: var(--mat-sys-on-surface);
+    font: var(--mat-sys-label-medium);
+    text-align: start;
+    cursor: pointer;
+    --bar-fill: #6a788a;
+
+    &[data-status='IN_TRANSIT'] { --bar-fill: #3d69a9; }
+    &[data-status='DELAYED'] { --bar-fill: #9b590f; }
+    &[data-status='DELIVERED'] { --bar-fill: #36715d; }
+
+    &:hover,
+    &[aria-pressed='true'] {
+      border-color: var(--shipment-border);
+      background: var(--mat-sys-surface-container-lowest);
+    }
+
+    &[aria-pressed='true'] {
+      border-color: var(--mat-sys-primary);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: 1px;
+    }
+
+    strong {
+      font-variant-numeric: tabular-nums;
+    }
+  }
+}
+
+.bar {
+  grid-column: 1 / -1;
+  height: 0.25rem;
+  border-radius: 0.25rem;
+  background: var(--shipment-border);
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--bar-fill);
+  }
+}
+
+.overview-message {
+  margin-block-start: 0.5rem;
+}
+
+@media (max-width: 38rem) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

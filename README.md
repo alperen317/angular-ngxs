@@ -524,6 +524,18 @@ Open **Practice scenarios** in **NGXS Activity** in development.
 The simulated failures are intercepted in the browser before reaching the API.
 The scenarios reset on page reload.
 
+## Step 44: Read the operations overview
+
+The SQLite list query counts each status and overdue shipments across the same
+search, warehouse, delivery, overdue, and archive scope before pagination.
+The distribution remains visible when a status is selected. Select a bar to
+filter the list, or select it again to clear that status filter.
+
+The API sends the counts in `summary`. `ShipmentsState.operations` composes a
+memoized NGXS selector from that summary and calculates the bar percentages.
+The overview reads it with `selectSignal`. Paging alone does not change the
+distribution.
+
 ## Verification
 
 ```sh

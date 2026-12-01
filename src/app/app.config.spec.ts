@@ -11,6 +11,7 @@ describe('Application store', () => {
       shipments: {
         items: [],
         total: 0,
+        summary: null,
         selectedStatus: null,
         archived: false,
         delivery: {},

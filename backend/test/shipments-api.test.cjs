@@ -42,11 +42,23 @@ test('applies delivery and warehouse filters before counting and paging', async 
   const second = await get(`${bounds}&pageSize=1&page=2`);
   assert.equal(first.total, 2);
   assert.equal(second.total, 2);
+  assert.deepEqual(first.summary, {
+    counts: { PREPARING: 0, IN_TRANSIT: 0, DELAYED: 1, DELIVERED: 1 },
+    overdue: 1,
+  });
+  assert.deepEqual(second.summary, first.summary);
+  const delivered = await get(`${bounds}&status=DELIVERED`);
+  assert.equal(delivered.total, 1);
+  assert.deepEqual(delivered.summary, first.summary);
   assert.deepEqual(first.items.map(({ id }) => id), ['shipment-102']);
   assert.deepEqual(second.items.map(({ id }) => id), ['shipment-104']);
 
   const overdue = await get('?overdue=true&warehouseId=warehouse-1&status=IN_TRANSIT&q=ankara');
   assert.equal(overdue.total, 1);
+  assert.deepEqual(overdue.summary, {
+    counts: { PREPARING: 0, IN_TRANSIT: 1, DELAYED: 0, DELIVERED: 0 },
+    overdue: 1,
+  });
   assert.deepEqual(overdue.items.map(({ id }) => id), ['shipment-101']);
   assert.equal((await get('?overdue=true&status=DELIVERED')).total, 0);
   assert.equal((await get('?overdue=true&status=PREPARING')).total, 0);

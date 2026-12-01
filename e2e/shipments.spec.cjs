@@ -135,6 +135,29 @@ test('keeps mobile results visible and lets users remove an applied filter', asy
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+test('drills down from the operations chart without changing its scope totals', async ({ page }) => {
+  await page.goto('/?pageSize=2');
+  const overview = page.getByRole('region', { name: 'Operations overview' });
+  const group = overview.getByRole('group', { name: 'Filter by shipment status' });
+  const delayed = group.getByRole('button', { name: 'Delayed 1' });
+  const pagination = page.getByLabel('Shipments pagination');
+  await expect(overview.locator('.overview-totals')).toContainText('In scope4');
+  await expect(pagination).toContainText('1 – 2 of 4');
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(pagination).toContainText('3 – 4 of 4');
+  await expect(delayed).toBeVisible();
+  await delayed.focus();
+  await delayed.press('Enter');
+  await expect(page).toHaveURL(/status=DELAYED/);
+  await expect(pagination).toContainText('1 – 1 of 1');
+  await expect(delayed).toHaveAttribute('aria-pressed', 'true');
+  await expect(delayed).toBeFocused();
+  await expect(overview.locator('.overview-totals')).toContainText('In scope4');
+  await delayed.click();
+  await expect(pagination).toContainText('1 – 2 of 4');
+  await expect(delayed).toHaveAttribute('aria-pressed', 'false');
+});
+
 test.describe('delivery dates in a Turkish browser locale', () => {
   test.use({ locale: 'tr-TR', timezoneId: 'America/Los_Angeles', viewport: { width: 390, height: 844 } });
 

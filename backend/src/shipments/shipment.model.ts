@@ -41,6 +41,12 @@ export interface ShipmentsListResponse {
   readonly total: number;
   readonly page: number;
   readonly pageSize: number;
+  readonly summary: ShipmentSummary;
+}
+
+export interface ShipmentSummary {
+  readonly counts: Readonly<Record<ShipmentStatus, number>>;
+  readonly overdue: number;
 }
 
 export interface ShipmentsListQuery {

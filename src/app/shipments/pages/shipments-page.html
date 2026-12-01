@@ -120,6 +120,8 @@
       </div>
     }
 
+    <app-shipment-operations (statusSelected)="updateStatusQuery($event)" />
+
     <section class="shipments-list" aria-label="Shipment list">
       <div class="list-heading">
         <p class="result-count" role="status">

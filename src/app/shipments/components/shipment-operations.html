@@ -1,0 +1,35 @@
+<section class="operations" aria-labelledby="operations-heading" [attr.aria-busy]="status() === 'loading'">
+  <header>
+    <h2 id="operations-heading">Operations overview</h2>
+    <p>{{ status() === 'loading' ? 'Updating overview…' : 'All pages · Select a status to filter' }}</p>
+  </header>
+
+  @if (status() !== 'error' && operations(); as summary) {
+    <div class="overview">
+      <dl class="overview-totals">
+        <div><dt>In scope</dt><dd>{{ summary.total }}</dd></div>
+        <div><dt>Overdue</dt><dd class="overdue-total">{{ summary.overdue }}</dd></div>
+      </dl>
+      <div class="status-bars" role="group" aria-label="Filter by shipment status">
+        @for (row of summary.rows; track row.status) {
+          <button type="button" [attr.data-status]="row.status"
+            [attr.aria-pressed]="selected() === row.status"
+            (click)="statusSelected.emit(selected() === row.status ? null : row.status)">
+            <span>{{ labels[row.status] }}</span>
+            <strong>{{ row.count }}</strong>
+            <span class="bar" aria-hidden="true">
+              <span [style.width.%]="row.share"></span>
+            </span>
+          </button>
+        }
+      </div>
+    </div>
+    @if (status() === 'success' && !summary.total) {
+      <p class="overview-message">No shipments match this scope.</p>
+    }
+  } @else if (status() === 'error') {
+    <p class="overview-message">Overview unavailable. Retry loading shipments to refresh it.</p>
+  } @else if (status() === 'success') {
+    <p class="overview-message">Overview data is unavailable.</p>
+  }
+</section>

@@ -13,6 +13,7 @@ import { debounceTime, distinctUntilChanged, filter, map, shareReplay, switchMap
 
 import { ShipmentActivityPanel } from '../activity/shipment-activity-panel';
 import { ShipmentInputForm } from '../components/shipment-input-form';
+import { ShipmentOperations } from '../components/shipment-operations';
 import {
   ShipmentDateTimePipe,
   calendarDateFromIsoDay,
@@ -75,6 +76,7 @@ function readPositiveInteger(
     RouterLink,
     ShipmentActivityPanel,
     ShipmentInputForm,
+    ShipmentOperations,
     ShipmentDateTimePipe,
   ],
   providers: shipmentCalendarProviders,

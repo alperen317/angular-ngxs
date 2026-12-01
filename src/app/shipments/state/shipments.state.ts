@@ -5,10 +5,12 @@ import { type Observable, tap } from 'rxjs';
 import { ShipmentsService } from '../data-access/shipments.service';
 import {
   sameShipmentDeliveryFields,
+  shipmentStatusLabels,
   type Shipment,
   type ShipmentDeliveryFilters,
   type ShipmentDetail,
   type ShipmentStatus,
+  type ShipmentSummary,
   type ShipmentsListResponse,
 } from '../shipment.model';
 import {
@@ -26,6 +28,7 @@ type CreationState =
 interface ShipmentsStateModel {
   readonly items: readonly Shipment[];
   readonly total: number;
+  readonly summary: ShipmentSummary | null;
   readonly selectedStatus: ShipmentStatus | null;
   readonly archived: boolean;
   readonly delivery: ShipmentDeliveryFilters;
@@ -38,6 +41,7 @@ interface ShipmentsStateModel {
   defaults: {
     items: [],
     total: 0,
+    summary: null,
     selectedStatus: null,
     archived: false,
     delivery: {},
@@ -57,6 +61,29 @@ export class ShipmentsState {
   @Selector()
   static total(state: ShipmentsStateModel): number {
     return state.total;
+  }
+
+  @Selector()
+  static summary(state: ShipmentsStateModel): ShipmentSummary | null {
+    return state.summary;
+  }
+
+  @Selector([ShipmentsState.summary])
+  static operations(summary: ShipmentSummary | null) {
+    if (!summary) {
+      return null;
+    }
+    const statuses = Object.keys(shipmentStatusLabels) as ShipmentStatus[];
+    const total = statuses.reduce((sum, status) => sum + summary.counts[status], 0);
+    return {
+      total,
+      overdue: summary.overdue,
+      rows: statuses.map((status) => ({
+        status,
+        count: summary.counts[status],
+        share: total ? (summary.counts[status] / total) * 100 : 0,
+      })),
+    };
   }
 
   @Selector()
@@ -136,7 +163,8 @@ export class ShipmentsState {
     });
     return this.service.list(status, query, page, pageSize, archived, delivery).pipe(
       tap({
-        next: ({ items, total }) => ctx.patchState({ items, total, loadStatus: 'success' }),
+        next: ({ items, total, summary }) =>
+          ctx.patchState({ items, total, summary: summary ?? null, loadStatus: 'success' }),
         error: () => ctx.patchState({ loadStatus: 'error' }),
       }),
     );
