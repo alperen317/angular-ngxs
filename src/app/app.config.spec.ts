@@ -9,6 +9,7 @@ describe('Application store', () => {
 
     expect(TestBed.inject(Store).snapshot()).toEqual({
       shipments: { items: [], total: 0, selectedStatus: null, loadStatus: 'idle' },
+      shipmentDetail: { id: null, shipment: null, loadStatus: 'idle' },
     });
   });
 });

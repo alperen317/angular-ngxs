@@ -10,6 +10,7 @@ import { withNgxsReduxDevtoolsPlugin } from '@ngxs/devtools-plugin';
 import { provideStore } from '@ngxs/store';
 
 import { routes } from './app.routes';
+import { ShipmentDetailState } from './shipments/state/shipment-detail.state';
 import { ShipmentsState } from './shipments/state/shipments.state';
 
 export const appConfig: ApplicationConfig = {
@@ -19,7 +20,7 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes),
     provideHttpClient(),
     provideStore(
-      [ShipmentsState],
+      [ShipmentsState, ShipmentDetailState],
       { developmentMode: isDevMode() },
       withNgxsReduxDevtoolsPlugin({ name: 'Angular NGXS', disabled: !isDevMode() }),
     ),

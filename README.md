@@ -211,6 +211,17 @@ The response is a single shipment object. An unknown ID returns HTTP 404.
 curl "http://127.0.0.1:3001/api/shipments/shipment-101"
 ```
 
+## Step 22: View shipment details in Angular
+
+Click a tracking number in the list or open `/shipments/shipment-101` directly.
+The route ID triggers `LoadShipmentDetail`. The separate `shipmentDetail`
+slice tracks the record and its loading, error, or not-found state. A new
+detail request cancels an unfinished request for a previous shipment.
+
+**Back to shipments** keeps the list query parameters, including search,
+status, page, and page size. The list and detail pages load through separate
+route bundles.
+
 ## Verification
 
 ```sh

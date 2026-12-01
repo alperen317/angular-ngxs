@@ -2,11 +2,20 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type { Observable } from 'rxjs';
 
-import { DEFAULT_SHIPMENT_PAGE_SIZE, type ShipmentStatus, type ShipmentsListResponse } from '../shipment.model';
+import {
+  DEFAULT_SHIPMENT_PAGE_SIZE,
+  type Shipment,
+  type ShipmentStatus,
+  type ShipmentsListResponse,
+} from '../shipment.model';
 
 @Injectable({ providedIn: 'root' })
 export class ShipmentsService {
   private readonly http = inject(HttpClient);
+
+  getById(id: string): Observable<Shipment> {
+    return this.http.get<Shipment>(`/api/shipments/${encodeURIComponent(id)}`);
+  }
 
   list(
     status: ShipmentStatus | null,

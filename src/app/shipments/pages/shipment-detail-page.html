@@ -1,0 +1,40 @@
+<main class="shipment-detail">
+  <a class="back-link" routerLink="/" queryParamsHandling="preserve">Back to shipments</a>
+
+  @let detail = view();
+  <h1>{{ detail.shipment?.trackingNumber ?? 'Shipment details' }}</h1>
+
+  @if (detail.loadStatus === 'loading') {
+    <p role="status">Loading shipment details...</p>
+  } @else if (detail.loadStatus === 'not-found') {
+    <p role="status">Shipment not found.</p>
+  } @else if (detail.loadStatus === 'error') {
+    <p role="alert">Shipment details could not be loaded.</p>
+    @if (detail.id; as id) {
+      <button mat-flat-button type="button" (click)="load(id)">Retry loading</button>
+    }
+  } @else if (detail.shipment; as shipment) {
+    <dl class="shipment-facts">
+      <div>
+        <dt>Status</dt>
+        <dd><span class="shipment-status">{{ statusLabels[shipment.status] }}</span></dd>
+      </div>
+      <div>
+        <dt>Destination city</dt>
+        <dd>{{ shipment.destinationCity }}</dd>
+      </div>
+      <div>
+        <dt>Origin warehouse</dt>
+        <dd>{{ shipment.originWarehouseId }}</dd>
+      </div>
+      <div>
+        <dt>Estimated delivery (UTC+3)</dt>
+        <dd>
+          <time [attr.datetime]="shipment.estimatedDeliveryAt">
+            {{ shipment.estimatedDeliveryAt | date: 'medium' : '+0300' }}
+          </time>
+        </dd>
+      </div>
+    </dl>
+  }
+</main>

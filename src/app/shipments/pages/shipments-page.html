@@ -45,7 +45,12 @@
       <ul aria-label="Shipments">
         @for (shipment of visibleShipments(); track shipment.id) {
           <li>
-            <strong>{{ shipment.trackingNumber }}</strong>
+            @if (shipment.id === sampleShipmentId) {
+              <strong>{{ shipment.trackingNumber }}</strong>
+            } @else {
+              <a class="shipment-link" [routerLink]="['/shipments', shipment.id]"
+                queryParamsHandling="preserve">{{ shipment.trackingNumber }}</a>
+            }
             <span>{{ shipment.destinationCity }}</span>
             <span class="shipment-status">{{ statusLabels[shipment.status] }}</span>
           </li>
@@ -68,4 +73,3 @@
     />
   }
 </main>
-<router-outlet />

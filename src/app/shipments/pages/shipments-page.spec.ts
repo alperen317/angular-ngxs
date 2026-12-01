@@ -1,10 +1,12 @@
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
+import { provideStore } from '@ngxs/store';
 
-import { App } from './app';
-import { appConfig } from './app.config';
-import type { Shipment } from './shipments/shipment.model';
+import type { Shipment } from '../shipment.model';
+import { ShipmentsState } from '../state/shipments.state';
+import { ShipmentsPage } from './shipments-page';
 
 const delivered: Shipment = {
   id: 'shipment-2',
@@ -15,27 +17,32 @@ const delivered: Shipment = {
   status: 'DELIVERED',
 };
 
-describe('App', () => {
+describe('ShipmentsPage', () => {
   let http: HttpTestingController;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [App],
-      providers: [...appConfig.providers, provideHttpClientTesting()],
+      imports: [ShipmentsPage],
+      providers: [
+        provideRouter([{ path: '', component: ShipmentsPage }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideStore([ShipmentsState]),
+      ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => http.verify());
 
-  it('should create the app', () => {
-    const fixture = TestBed.createComponent(App);
+  it('creates the list page', () => {
+    const fixture = TestBed.createComponent(ShipmentsPage);
     const app = fixture.componentInstance;
     expect(app).toBeTruthy();
   });
 
   it('renders a shipment after the add button dispatches an action', async () => {
-    const fixture = TestBed.createComponent(App);
+    const fixture = TestBed.createComponent(ShipmentsPage);
     await TestBed.inject(Router).navigateByUrl('/');
     fixture.detectChanges();
     http.expectOne('/api/shipments').flush({ items: [], total: 0 });
@@ -55,7 +62,7 @@ describe('App', () => {
   });
 
   it('initializes the filter from the URL and clears only the status parameter', async () => {
-    const fixture = TestBed.createComponent(App);
+    const fixture = TestBed.createComponent(ShipmentsPage);
     const router = TestBed.inject(Router);
     const compiled = fixture.nativeElement as HTMLElement;
 
@@ -94,7 +101,7 @@ describe('App', () => {
   });
 
   it('debounces typing and combines the final query with the selected status', fakeAsync(() => {
-    const fixture = TestBed.createComponent(App);
+    const fixture = TestBed.createComponent(ShipmentsPage);
     const router = TestBed.inject(Router);
     void router.navigateByUrl('/?status=IN_TRANSIT');
     tick();
@@ -119,7 +126,7 @@ describe('App', () => {
   }));
 
   it('loads the last available page when the URL points beyond the results', async () => {
-    const fixture = TestBed.createComponent(App);
+    const fixture = TestBed.createComponent(ShipmentsPage);
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/?page=9&pageSize=2&source=demo');
     fixture.detectChanges();

@@ -70,6 +70,12 @@ h1 {
   }
 }
 
+.shipment-link {
+  color: var(--mat-sys-primary);
+  font-weight: 650;
+  text-underline-offset: 0.15em;
+}
+
 .shipment-status {
   margin-inline-start: auto;
   padding: 0.25rem 0.625rem;

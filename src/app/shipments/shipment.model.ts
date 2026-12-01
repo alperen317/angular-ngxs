@@ -1,5 +1,12 @@
 export type ShipmentStatus = 'PREPARING' | 'IN_TRANSIT' | 'DELAYED' | 'DELIVERED';
 
+export const shipmentStatusLabels: Readonly<Record<ShipmentStatus, string>> = {
+  PREPARING: 'Preparing',
+  IN_TRANSIT: 'In transit',
+  DELAYED: 'Delayed',
+  DELIVERED: 'Delivered',
+};
+
 export const DEFAULT_SHIPMENT_PAGE_SIZE = 10;
 
 export interface Shipment {
