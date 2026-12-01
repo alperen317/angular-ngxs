@@ -14,7 +14,7 @@ import {
 
 import {
   shipmentStatuses,
-  type Shipment,
+  type ShipmentDetail,
   type ShipmentStatus,
   type ShipmentsListResponse,
 } from './shipment.model';
@@ -46,7 +46,7 @@ export class ShipmentsController {
   }
 
   @Get(':id')
-  detail(@Param('id') id: string): Shipment {
+  detail(@Param('id') id: string): ShipmentDetail {
     const shipment = this.shipments.findById(id);
     if (!shipment) {
       throw new NotFoundException('Shipment not found.');
@@ -59,7 +59,7 @@ export class ShipmentsController {
   updateStatus(
     @Param('id') id: string,
     @Body('status', new ParseEnumPipe(shipmentStatuses)) status: ShipmentStatus,
-  ): Shipment {
+  ): ShipmentDetail {
     return this.shipments.updateStatus(id, status);
   }
 }

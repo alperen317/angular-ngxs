@@ -256,6 +256,17 @@ The form retains its selection on request failure. If the API rejects a
 transition with HTTP 409, reload the shipment before trying another transition.
 The backend validates transitions and stores changes in memory.
 
+## Step 25: Record shipment status history
+
+The detail and successful PATCH responses include a `history` array.
+Every successful status transition records its ID, previous status, new
+status, and UTC timestamp. Events appear in the order they were recorded.
+Rejected requests leave the current status and history unchanged.
+
+Seeded shipments start with an empty history. History lives in memory
+along with the current status. List responses still contain shipment
+summaries.
+
 ## Verification
 
 ```sh

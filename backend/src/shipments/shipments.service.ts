@@ -1,6 +1,14 @@
+import { randomUUID } from 'node:crypto';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 
-import type { Shipment, ShipmentStatus, ShipmentsListQuery, ShipmentsListResponse } from './shipment.model';
+import type {
+  Shipment,
+  ShipmentDetail,
+  ShipmentStatus,
+  ShipmentStatusEvent,
+  ShipmentsListQuery,
+  ShipmentsListResponse,
+} from './shipment.model';
 
 const sampleShipments: readonly Shipment[] = [
   {
@@ -44,33 +52,47 @@ const allowedNextStatuses: Readonly<Record<ShipmentStatus, readonly ShipmentStat
   DELIVERED: [],
 };
 
+interface ShipmentRecord {
+  readonly shipment: Shipment;
+  readonly history: readonly ShipmentStatusEvent[];
+}
+
 @Injectable()
 export class ShipmentsService {
-  private readonly shipments = new Map<string, Shipment>(
-    sampleShipments.map((shipment) => [shipment.id, shipment]),
+  private readonly shipments = new Map<string, ShipmentRecord>(
+    sampleShipments.map((shipment) => [shipment.id, { shipment, history: [] }]),
   );
 
-  findById(id: string): Shipment | undefined {
-    return this.shipments.get(id);
+  findById(id: string): ShipmentDetail | undefined {
+    const record = this.shipments.get(id);
+    return record ? { ...record.shipment, history: record.history } : undefined;
   }
 
-  updateStatus(id: string, status: ShipmentStatus): Shipment {
-    const current = this.findById(id);
+  updateStatus(id: string, status: ShipmentStatus): ShipmentDetail {
+    const current = this.shipments.get(id);
     if (!current) {
       throw new NotFoundException('Shipment not found.');
     }
-    if (!allowedNextStatuses[current.status].includes(status)) {
-      throw new ConflictException(`Cannot change shipment status from ${current.status} to ${status}.`);
+    const fromStatus = current.shipment.status;
+    if (!allowedNextStatuses[fromStatus].includes(status)) {
+      throw new ConflictException(`Cannot change shipment status from ${fromStatus} to ${status}.`);
     }
 
-    const updated = { ...current, status };
-    this.shipments.set(id, updated);
-    return updated;
+    const shipment = { ...current.shipment, status };
+    const event: ShipmentStatusEvent = {
+      id: randomUUID(),
+      fromStatus,
+      toStatus: status,
+      changedAt: new Date().toISOString(),
+    };
+    const history = [...current.history, event];
+    this.shipments.set(id, { shipment, history });
+    return { ...shipment, history };
   }
 
   list({ status, query, page, pageSize }: ShipmentsListQuery): ShipmentsListResponse {
     const search = query?.trim().toLowerCase() ?? '';
-    const matchingShipments = Array.from(this.shipments.values()).filter(
+    const matchingShipments = Array.from(this.shipments.values(), ({ shipment }) => shipment).filter(
       (item) =>
         (status === undefined || item.status === status) &&
         (search === '' ||
