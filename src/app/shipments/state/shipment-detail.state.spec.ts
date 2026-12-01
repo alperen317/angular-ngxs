@@ -73,6 +73,12 @@ describe('ShipmentDetailState', () => {
   });
 
   it('applies the returned status and history after a single save', () => {
+    const creationEvent: ShipmentStatusEvent = {
+      id: 'event-created',
+      fromStatus: null,
+      toStatus: 'PREPARING',
+      changedAt: '2026-12-01T09:00:00Z',
+    };
     const existingEvent: ShipmentStatusEvent = {
       id: 'event-1',
       fromStatus: 'PREPARING',
@@ -82,7 +88,7 @@ describe('ShipmentDetailState', () => {
     const inTransit: ShipmentDetail = {
       ...shipment,
       status: 'IN_TRANSIT',
-      history: [existingEvent],
+      history: [creationEvent, existingEvent],
     };
     store.dispatch(new LoadShipmentDetail(shipment.id));
     http.expectOne('/api/shipments/shipment-102').flush(inTransit);
@@ -98,6 +104,7 @@ describe('ShipmentDetailState', () => {
     const updated: ShipmentDetail = {
       ...shipment,
       history: [
+        creationEvent,
         existingEvent,
         {
           id: 'event-2',

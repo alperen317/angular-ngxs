@@ -20,7 +20,7 @@ export interface Shipment {
 
 export interface ShipmentStatusEvent {
   readonly id: string;
-  readonly fromStatus: ShipmentStatus;
+  readonly fromStatus: ShipmentStatus | null;
   readonly toStatus: ShipmentStatus;
   readonly changedAt: string;
 }

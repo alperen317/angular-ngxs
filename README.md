@@ -263,8 +263,8 @@ Every successful status transition records its ID, previous status, new
 status, and UTC timestamp. Events appear in the order they were recorded.
 Rejected requests leave the current status and history unchanged.
 
-The four original examples start with an empty history. History lives in memory
-along with the current status. List responses contain shipment summaries.
+History lives in memory along with the current status. List responses contain
+shipment summaries.
 
 ## Step 26: Show status history in Angular
 
@@ -296,12 +296,20 @@ resets in-memory status changes and history.
 ## Step 28: Seed mock shipment details
 
 Generated shipments include a status history that ends at the current status.
-`SHP-3001` is preparing with an empty history, `SHP-3002` is in transit,
+`SHP-3001` is preparing, `SHP-3002` is in transit,
 `SHP-3003` is delayed, and `SHP-3004` is delivered. Estimates and history
 timestamps are calculated at backend startup, so delayed shipments are overdue.
 
 The list returns summaries. The detail endpoint returns the timeline, and a
 successful status update appends to it.
+
+## Step 29: Start every mock timeline at creation
+
+Every mock shipment, including the four original examples, starts with a
+creation event and has a delivery estimate calculated at backend startup.
+The creation event has a null `fromStatus` and Angular displays it as
+**Created as Preparing**. A shipment still in preparation has only that
+event. Later events record each transition up to the current status.
 
 ## Verification
 

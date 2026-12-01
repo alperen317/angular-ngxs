@@ -18,7 +18,7 @@ const statusPaths = {
 
 /**
  * @param {string | undefined} configuredCount
- * @param {readonly import('./shipment.model').Shipment[]} sampleShipments
+ * @param {readonly Omit<import('./shipment.model').Shipment, 'estimatedDeliveryAt'>[]} sampleShipments
  * @returns {import('./shipment.model').ShipmentDetail[]}
  */
 function generateMockShipments(configuredCount, sampleShipments) {
@@ -29,10 +29,17 @@ function generateMockShipments(configuredCount, sampleShipments) {
     );
   }
 
+  const generatedShipments = Array.from({ length: count - sampleShipments.length }, (_, index) => ({
+    id: `shipment-mock-${index + 1}`,
+    trackingNumber: `SHP-${3001 + index}`,
+    originWarehouseId: `warehouse-${1 + (Math.floor(index / statuses.length) % 2)}`,
+    destinationCity: cities[index % cities.length],
+    status: statuses[index % statuses.length],
+  }));
+
   const now = Date.now();
-  const generatedShipments = Array.from({ length: count - sampleShipments.length }, (_, index) => {
-    const id = `shipment-mock-${index + 1}`;
-    const status = statuses[index % statuses.length];
+  return [...sampleShipments, ...generatedShipments].map((shipment, index) => {
+    const { id, status } = shipment;
     const statusPath = statusPaths[status];
     const hoursFromNow = 2 + (index % 72);
     const latestChange = now - hoursFromNow * hour;
@@ -42,25 +49,19 @@ function generateMockShipments(configuredCount, sampleShipments) {
     } else if (status === shipmentStatuses.DELIVERED) {
       estimatedDelivery = latestChange + hour;
     }
-    const history = statusPath.slice(1).map((toStatus, eventIndex) => ({
-      id: `${id}-event-${eventIndex + 1}`,
-      fromStatus: statusPath[eventIndex],
+    const history = statusPath.map((toStatus, eventIndex) => ({
+      id: eventIndex === 0 ? `${id}-created` : `${id}-event-${eventIndex}`,
+      fromStatus: statusPath[eventIndex - 1] ?? null,
       toStatus,
-      changedAt: new Date(latestChange - (statusPath.length - 2 - eventIndex) * 8 * hour).toISOString(),
+      changedAt: new Date(latestChange - (statusPath.length - 1 - eventIndex) * 8 * hour).toISOString(),
     }));
 
     return {
-      id,
-      trackingNumber: `SHP-${3001 + index}`,
-      originWarehouseId: `warehouse-${1 + (Math.floor(index / statuses.length) % 2)}`,
-      destinationCity: cities[index % cities.length],
+      ...shipment,
       estimatedDeliveryAt: new Date(estimatedDelivery).toISOString(),
-      status,
       history,
     };
   });
-
-  return [...sampleShipments.map((shipment) => ({ ...shipment, history: [] })), ...generatedShipments];
 }
 
 module.exports = { generateMockShipments };
