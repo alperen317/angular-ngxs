@@ -3,7 +3,14 @@ import { Action, Selector, State, type StateContext } from '@ngxs/store';
 import { type Observable, tap } from 'rxjs';
 
 import { ShipmentsService } from '../data-access/shipments.service';
-import type { Shipment, ShipmentDetail, ShipmentStatus, ShipmentsListResponse } from '../shipment.model';
+import {
+  sameShipmentDeliveryFields,
+  type Shipment,
+  type ShipmentDeliveryFilters,
+  type ShipmentDetail,
+  type ShipmentStatus,
+  type ShipmentsListResponse,
+} from '../shipment.model';
 import {
   CreateShipment,
   LoadShipments,
@@ -21,6 +28,7 @@ interface ShipmentsStateModel {
   readonly total: number;
   readonly selectedStatus: ShipmentStatus | null;
   readonly archived: boolean;
+  readonly delivery: ShipmentDeliveryFilters;
   readonly loadStatus: LoadStatus;
   readonly creation: CreationState;
 }
@@ -32,6 +40,7 @@ interface ShipmentsStateModel {
     total: 0,
     selectedStatus: null,
     archived: false,
+    delivery: {},
     loadStatus: 'idle',
     creation: { status: 'idle' },
   },
@@ -58,6 +67,11 @@ export class ShipmentsState {
   @Selector()
   static archived(state: ShipmentsStateModel): boolean {
     return state.archived;
+  }
+
+  @Selector()
+  static deliveryFilters(state: ShipmentsStateModel): ShipmentDeliveryFilters {
+    return state.delivery;
   }
 
   @Selector()
@@ -108,15 +122,19 @@ export class ShipmentsState {
   @Action(LoadShipments, { cancelUncompleted: true })
   loadShipments(
     ctx: StateContext<ShipmentsStateModel>,
-    { status, query, page, pageSize, archived }: LoadShipments,
+    { status, query, page, pageSize, archived, delivery }: LoadShipments,
   ): Observable<ShipmentsListResponse> {
-    const scopeChanged = ctx.getState().archived !== archived;
+    const previous = ctx.getState();
+    const scopeChanged = previous.archived !== archived ||
+      !sameShipmentDeliveryFields(previous.delivery, delivery) ||
+      !!previous.delivery.overdue !== !!delivery.overdue;
     ctx.patchState({
       archived,
+      delivery,
       loadStatus: 'loading',
       ...(scopeChanged && { items: [], total: 0 }),
     });
-    return this.service.list(status, query, page, pageSize, archived).pipe(
+    return this.service.list(status, query, page, pageSize, archived, delivery).pipe(
       tap({
         next: ({ items, total }) => ctx.patchState({ items, total, loadStatus: 'success' }),
         error: () => ctx.patchState({ loadStatus: 'error' }),

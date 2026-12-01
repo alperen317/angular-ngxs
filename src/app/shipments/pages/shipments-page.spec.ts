@@ -54,7 +54,9 @@ describe('ShipmentsPage', () => {
     compiled.querySelector<HTMLButtonElement>('.shipment-controls button')!.click();
     fixture.detectChanges();
     const loader = TestbedHarnessEnvironment.loader(fixture);
-    const warehouse = await loader.getHarness(MatSelectHarness);
+    const warehouse = await loader.getHarness(MatSelectHarness.with({
+      selector: '[formControlName="originWarehouseId"]',
+    }));
     await warehouse.clickOptions({ text: 'Warehouse 1' });
     const city = compiled.querySelector<HTMLInputElement>('input[formControlName="destinationCity"]')!;
     city.value = 'Ankara';
@@ -86,7 +88,7 @@ describe('ShipmentsPage', () => {
     http.expectOne({ method: 'POST', url: '/api/shipments' }).flush({ ...created, history: [] });
     http.expectOne({ method: 'GET', url: listUrl }).flush({ items: [created], total: 4 });
     fixture.detectChanges();
-    expect(compiled.querySelector('form')).toBeNull();
+    expect(compiled.querySelector('.shipment-create form')).toBeNull();
     expect(compiled.querySelector('.shipment-created a')?.textContent).toContain('SHP-20501');
     expect(compiled.querySelector('.shipments-list')?.textContent).toContain('SHP-20501');
   });
@@ -155,6 +157,33 @@ describe('ShipmentsPage', () => {
     expect(router.url).toBe('/?status=IN_TRANSIT&q=ankara');
     http.expectOne('/api/shipments?status=IN_TRANSIT&q=ankara').flush({ items: [], total: 0 });
   }));
+
+  it('applies delivery filters from the URL and clears them without changing the search or scope', async () => {
+    const fixture = TestBed.createComponent(ShipmentsPage);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/?archived=true&q=ankara&warehouseId=warehouse-1&deliveryFrom=2026-12-01&deliveryTo=2026-12-03&overdue=true&page=2&pageSize=2');
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    const from = compiled.querySelector<HTMLInputElement>('[formControlName="deliveryFrom"]')!;
+    expect(from.value).toBe('2026-12-01');
+    expect(compiled.querySelector('.delivery-filter-actions [aria-pressed]')?.getAttribute('aria-pressed'))
+      .toBe('true');
+    const filtered = http.expectOne((request) => request.params.get('overdue') === 'true');
+    expect(filtered.request.params.get('warehouseId')).toBe('warehouse-1');
+    expect(filtered.request.params.get('deliveryFrom')).toBe('2026-12-01');
+    expect(filtered.request.params.get('deliveryTo')).toBe('2026-12-03');
+    expect(filtered.request.params.get('page')).toBe('2');
+    filtered.flush({ items: [], total: 4 });
+
+    compiled.querySelector<HTMLButtonElement>('.delivery-filter-actions button:last-child')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(from.value).toBe('');
+    expect(router.parseUrl(router.url).queryParams).toEqual({
+      archived: 'true', q: 'ankara', pageSize: '2',
+    });
+    http.expectOne('/api/shipments?archived=true&q=ankara&pageSize=2').flush({ items: [], total: 0 });
+  });
 
   it('loads the last available page when the URL points beyond the results', async () => {
     const fixture = TestBed.createComponent(ShipmentsPage);

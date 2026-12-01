@@ -5,6 +5,7 @@ import type { Observable } from 'rxjs';
 import {
   DEFAULT_SHIPMENT_PAGE_SIZE,
   type CreateShipmentInput,
+  type ShipmentDeliveryFilters,
   type ShipmentDetail,
   type ShipmentStatus,
   type ShipmentsListResponse,
@@ -43,6 +44,7 @@ export class ShipmentsService {
     page: number,
     pageSize: number,
     archived: boolean,
+    { warehouseId, deliveryFrom, deliveryTo, overdue }: ShipmentDeliveryFilters,
   ): Observable<ShipmentsListResponse> {
     const params: Record<string, string> = {};
     if (archived) {
@@ -53,6 +55,18 @@ export class ShipmentsService {
     }
     if (query !== '') {
       params['q'] = query;
+    }
+    if (warehouseId) {
+      params['warehouseId'] = warehouseId;
+    }
+    if (deliveryFrom) {
+      params['deliveryFrom'] = deliveryFrom;
+    }
+    if (deliveryTo) {
+      params['deliveryTo'] = deliveryTo;
+    }
+    if (overdue) {
+      params['overdue'] = 'true';
     }
     if (page !== 1) {
       params['page'] = String(page);

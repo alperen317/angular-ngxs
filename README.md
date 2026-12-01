@@ -378,6 +378,18 @@ with its status and history. Restore an archived shipment to edit its details
 or update its status. Repeating the same archive request preserves its timestamp.
 SQLite upgrades existing databases in place.
 
+## Step 38: Filter by warehouse, delivery dates, and overdue status
+
+Select an origin warehouse or an estimated delivery date range, then choose
+**Apply delivery filters**. **Overdue only** applies immediately and includes
+shipments past their estimated delivery time whose status is not `DELIVERED`.
+It can be combined with **In transit**, search, dates, or the archive scope.
+
+The URL stores `warehouseId`, `deliveryFrom`, `deliveryTo`, and `overdue=true`.
+Date bounds use inclusive calendar days in UTC+3. The API applies these
+filters before calculating the total and page. Inspect the `delivery` payload
+of `[Shipments] Load Shipments` in Redux DevTools.
+
 ## Verification
 
 ```sh

@@ -13,6 +13,7 @@ describe('Application store', () => {
         total: 0,
         selectedStatus: null,
         archived: false,
+        delivery: {},
         loadStatus: 'idle',
         creation: { status: 'idle' },
       },

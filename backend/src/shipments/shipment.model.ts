@@ -44,6 +44,10 @@ export interface ShipmentsListResponse {
 
 export interface ShipmentsListQuery {
   readonly archived?: boolean;
+  readonly warehouseId?: string;
+  readonly deliveryFrom?: string;
+  readonly deliveryTo?: string;
+  readonly overdue?: boolean;
   readonly status?: ShipmentStatus;
   readonly query?: string;
   readonly page: number;

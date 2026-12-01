@@ -59,6 +59,26 @@ function parseDeliveryTime(input: unknown): string {
   return normalizedInput;
 }
 
+function parseDeliveryDay(input: unknown, parameter: string): string | undefined {
+  if (input === undefined) {
+    return undefined;
+  }
+  if (typeof input === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input)) {
+    const date = new Date(`${input}T00:00:00Z`);
+    if (Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === input) {
+      return input;
+    }
+  }
+  throw new BadRequestException(`The ${parameter} parameter must be a valid YYYY-MM-DD date.`);
+}
+
+function parseOptionalFlag(input: unknown, parameter: string): boolean {
+  if (input !== undefined && input !== 'true' && input !== 'false') {
+    throw new BadRequestException(`The ${parameter} parameter must be true or false.`);
+  }
+  return input === 'true';
+}
+
 function parseDetailsPatch(body: unknown): UpdateShipmentDetailsInput {
   const payload = readShipmentPayload(body);
   const fields = Object.keys(payload);
@@ -101,6 +121,10 @@ export class ShipmentsController {
     @Query('status', new ParseEnumPipe(shipmentStatuses, { optional: true }))
     status?: ShipmentStatus,
     @Query('archived') archived?: unknown,
+    @Query('warehouseId') warehouseId?: unknown,
+    @Query('deliveryFrom') deliveryFrom?: unknown,
+    @Query('deliveryTo') deliveryTo?: unknown,
+    @Query('overdue') overdue?: unknown,
   ): ShipmentsListResponse {
     if (query !== undefined && typeof query !== 'string') {
       throw new BadRequestException('The q parameter must be a single string.');
@@ -111,11 +135,20 @@ export class ShipmentsController {
     if (pageSize < 1 || pageSize > 50) {
       throw new BadRequestException('The pageSize parameter must be between 1 and 50.');
     }
-    if (archived !== undefined && archived !== 'true' && archived !== 'false') {
-      throw new BadRequestException('The archived parameter must be true or false.');
+    const from = parseDeliveryDay(deliveryFrom, 'deliveryFrom');
+    const to = parseDeliveryDay(deliveryTo, 'deliveryTo');
+    if (from && to && from > to) {
+      throw new BadRequestException('deliveryFrom must be on or before deliveryTo.');
     }
 
-    return this.shipments.list({ status, query, page, pageSize, archived: archived === 'true' });
+    return this.shipments.list({
+      status, query, page, pageSize,
+      archived: parseOptionalFlag(archived, 'archived'),
+      warehouseId: warehouseId === undefined ? undefined : parseWarehouse(warehouseId),
+      deliveryFrom: from,
+      deliveryTo: to,
+      overdue: parseOptionalFlag(overdue, 'overdue'),
+    });
   }
 
   @Get(':id')

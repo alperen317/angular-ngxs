@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginator, type PageEvent } from '@angular/material/paginator';
+import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
 import { Actions, Store, ofActionSuccessful } from '@ngxs/store';
 import { debounceTime, distinctUntilChanged, filter, map, shareReplay, switchMap } from 'rxjs';
@@ -12,8 +13,10 @@ import { debounceTime, distinctUntilChanged, filter, map, shareReplay, switchMap
 import { ShipmentInputForm } from '../components/shipment-input-form';
 import {
   DEFAULT_SHIPMENT_PAGE_SIZE,
+  sameShipmentDeliveryFields,
   shipmentStatusLabels,
   type CreateShipmentInput,
+  type ShipmentDeliveryFilters,
   type ShipmentStatus,
 } from '../shipment.model';
 import { SetShipmentArchived } from '../state/shipment-detail.actions';
@@ -31,6 +34,21 @@ const filterStatuses: readonly ShipmentStatus[] = [
   'DELAYED',
   'DELIVERED',
 ];
+
+const warehouses = [
+  { id: 'warehouse-1', label: 'Warehouse 1' },
+  { id: 'warehouse-2', label: 'Warehouse 2' },
+] as const;
+
+function readDeliveryDay(value: string | null): string | undefined {
+  if (value && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const day = new Date(`${value}T00:00:00Z`);
+    if (Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value) {
+      return value;
+    }
+  }
+  return undefined;
+}
 
 function readPositiveInteger(
   value: string | null,
@@ -52,6 +70,7 @@ function readPositiveInteger(
     MatFormFieldModule,
     MatInputModule,
     MatPaginator,
+    MatSelectModule,
     ReactiveFormsModule,
     RouterLink,
     ShipmentInputForm,
@@ -76,23 +95,25 @@ export class ShipmentsPage {
   protected readonly pageSizeOptions = [2, 10, 20, 50];
   protected readonly statusLabels = shipmentStatusLabels;
   protected readonly filterStatuses = filterStatuses;
+  protected readonly warehouses = warehouses;
+  protected readonly deliveryFilters = this.store.selectSignal(ShipmentsState.deliveryFilters);
+  protected readonly hasDeliveryFilters = computed(() => {
+    const { warehouseId, deliveryFrom, deliveryTo, overdue } = this.deliveryFilters();
+    return !!(warehouseId || deliveryFrom || deliveryTo || overdue);
+  });
+  protected readonly deliveryForm = new FormGroup({
+    warehouseId: new FormControl('', { nonNullable: true }),
+    deliveryFrom: new FormControl('', { nonNullable: true }),
+    deliveryTo: new FormControl('', { nonNullable: true }),
+  });
+  protected readonly invalidDeliveryRange = signal(false);
   protected readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly showCreateForm = signal(false);
 
   constructor() {
     const routeQuery = this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
-      map(() => {
-        const params = this.route.snapshot.queryParamMap;
-        const status = params.get('status');
-        return {
-          status: filterStatuses.find((option) => option === status) ?? null,
-          archived: params.get('archived') === 'true',
-          query: params.get('q')?.trim() ?? '',
-          page: readPositiveInteger(params.get('page'), 1),
-          pageSize: readPositiveInteger(params.get('pageSize'), DEFAULT_SHIPMENT_PAGE_SIZE, 50),
-        };
-      }),
+      map(() => this.readRouteQuery()),
       shareReplay({ bufferSize: 1, refCount: true }),
     );
 
@@ -102,20 +123,35 @@ export class ShipmentsPage {
           (previous, current) =>
             previous.status === current.status &&
             previous.archived === current.archived &&
+            sameShipmentDeliveryFields(previous.delivery, current.delivery) &&
+            previous.delivery.overdue === current.delivery.overdue &&
             previous.query === current.query &&
             previous.page === current.page &&
             previous.pageSize === current.pageSize,
         ),
         takeUntilDestroyed(),
       )
-      .subscribe(({ archived, status, query, page, pageSize }) => {
+      .subscribe((request) => {
+        const { status, page, pageSize } = request;
         if (status !== this.selectedStatus()) {
           this.store.dispatch(new SetStatusFilter(status));
         }
-
         this.pagination.set({ page, pageSize });
-        this.loadShipments(status, query, { page, pageSize }, archived);
+        this.loadShipments(request);
       });
+
+    routeQuery.pipe(
+      map(({ delivery }) => delivery),
+      distinctUntilChanged(sameShipmentDeliveryFields),
+      takeUntilDestroyed(),
+    ).subscribe(({ warehouseId, deliveryFrom, deliveryTo }) => {
+      this.deliveryForm.setValue({
+        warehouseId: warehouseId ?? '',
+        deliveryFrom: deliveryFrom ?? '',
+        deliveryTo: deliveryTo ?? '',
+      });
+      this.invalidDeliveryRange.set(false);
+    });
 
     routeQuery
       .pipe(
@@ -145,6 +181,29 @@ export class ShipmentsPage {
       ofActionSuccessful(SetShipmentArchived),
       takeUntilDestroyed(),
     ).subscribe(() => this.loadShipments());
+  }
+
+  private readRouteQuery() {
+    const params = this.route.snapshot.queryParamMap;
+    const status = params.get('status');
+    const warehouseId = warehouses.find(({ id }) => id === params.get('warehouseId'))?.id;
+    const deliveryFrom = readDeliveryDay(params.get('deliveryFrom'));
+    const deliveryTo = readDeliveryDay(params.get('deliveryTo'));
+    const reversed = !!(deliveryFrom && deliveryTo && deliveryFrom > deliveryTo);
+    const delivery: ShipmentDeliveryFilters = {
+      warehouseId,
+      deliveryFrom: reversed ? undefined : deliveryFrom,
+      deliveryTo: reversed ? undefined : deliveryTo,
+      overdue: params.get('overdue') === 'true',
+    };
+    return {
+      status: filterStatuses.find((option) => option === status) ?? null,
+      archived: params.get('archived') === 'true',
+      query: params.get('q')?.trim() ?? '',
+      page: readPositiveInteger(params.get('page'), 1),
+      pageSize: readPositiveInteger(params.get('pageSize'), DEFAULT_SHIPMENT_PAGE_SIZE, 50),
+      delivery,
+    };
   }
 
   protected openCreateForm(): void {
@@ -188,6 +247,43 @@ export class ShipmentsPage {
     });
   }
 
+  protected applyDeliveryFilters(): void {
+    const { warehouseId, deliveryFrom, deliveryTo } = this.deliveryForm.getRawValue();
+    const invalid = !!(
+      (deliveryFrom && !readDeliveryDay(deliveryFrom)) ||
+      (deliveryTo && !readDeliveryDay(deliveryTo)) ||
+      (deliveryFrom && deliveryTo && deliveryFrom > deliveryTo)
+    );
+    this.invalidDeliveryRange.set(invalid);
+    if (invalid) {
+      return;
+    }
+    this.updateDeliveryQuery({
+      warehouseId: warehouseId || null,
+      deliveryFrom: deliveryFrom || null,
+      deliveryTo: deliveryTo || null,
+    });
+  }
+
+  protected toggleOverdue(): void {
+    this.updateDeliveryQuery({ overdue: this.deliveryFilters().overdue ? null : 'true' });
+  }
+
+  protected clearDeliveryFilters(): void {
+    this.deliveryForm.reset();
+    this.invalidDeliveryRange.set(false);
+    this.updateDeliveryQuery({ warehouseId: null, deliveryFrom: null, deliveryTo: null, overdue: null });
+  }
+
+  private updateDeliveryQuery(params: Record<string, string | null>): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { ...params, page: null },
+      queryParamsHandling: 'merge',
+      preserveFragment: true,
+    });
+  }
+
   protected onPageChange({ pageIndex, pageSize }: PageEvent): void {
     const page = pageSize === this.pagination().pageSize ? pageIndex + 1 : 1;
     this.updatePagination(page, pageSize);
@@ -206,13 +302,8 @@ export class ShipmentsPage {
     });
   }
 
-  protected loadShipments(
-    status = this.selectedStatus(),
-    query = this.route.snapshot.queryParamMap.get('q')?.trim() ?? '',
-    { page, pageSize } = this.pagination(),
-    archived = this.route.snapshot.queryParamMap.get('archived') === 'true',
-  ): void {
-    this.store.dispatch(new LoadShipments(status, query, page, pageSize, archived)).subscribe({
+  protected loadShipments({ status, query, page, pageSize, archived, delivery } = this.readRouteQuery()): void {
+    this.store.dispatch(new LoadShipments(status, query, page, pageSize, archived, delivery)).subscribe({
       next: () => {
         const total = this.total();
         const lastPage = Math.max(1, Math.ceil(total / pageSize));

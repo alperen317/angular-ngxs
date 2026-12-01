@@ -29,6 +29,11 @@ const shipmentColumns = `
 const shipmentFilter = `
   WHERE (archived_at IS NOT NULL) = @archived
     AND (@status IS NULL OR status = @status)
+    AND (@warehouseId IS NULL OR origin_warehouse_id = @warehouseId)
+    AND (@deliveryFrom IS NULL OR date(estimated_delivery_at, '+03:00') >= @deliveryFrom)
+    AND (@deliveryTo IS NULL OR date(estimated_delivery_at, '+03:00') <= @deliveryTo)
+    AND (@overdueBefore IS NULL OR
+      (status != @deliveredStatus AND julianday(estimated_delivery_at) < julianday(@overdueBefore)))
     AND (@search = '' OR instr(lower(tracking_number), @search) > 0
       OR instr(lower_city(destination_city), @search) > 0)
 `;
@@ -36,6 +41,11 @@ const shipmentFilter = `
 interface ShipmentFilter {
   readonly archived: 0 | 1;
   readonly status: ShipmentStatus | null;
+  readonly warehouseId: string | null;
+  readonly deliveryFrom: string | null;
+  readonly deliveryTo: string | null;
+  readonly overdueBefore: string | null;
+  readonly deliveredStatus: ShipmentStatus;
   readonly search: string;
 }
 
@@ -154,11 +164,18 @@ export class ShipmentsService implements OnModuleDestroy {
   ).immediate;
 
   readonly list = this.database.transaction(
-    ({ archived, status, query, page, pageSize }: ShipmentsListQuery): ShipmentsListResponse => {
+    (query: ShipmentsListQuery): ShipmentsListResponse => {
+      const { archived, status, warehouseId, deliveryFrom, deliveryTo, overdue, page, pageSize } =
+        query;
       const filter: ShipmentFilter = {
         archived: archived ? 1 : 0,
         status: status ?? null,
-        search: query?.trim().toLowerCase() ?? '',
+        warehouseId: warehouseId ?? null,
+        deliveryFrom: deliveryFrom ?? null,
+        deliveryTo: deliveryTo ?? null,
+        overdueBefore: overdue ? new Date().toISOString() : null,
+        deliveredStatus: shipmentStatuses.DELIVERED,
+        search: query.query?.trim().toLowerCase() ?? '',
       };
       const offset = BigInt(page - 1) * BigInt(pageSize);
       return {

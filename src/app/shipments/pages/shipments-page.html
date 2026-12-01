@@ -62,6 +62,38 @@
     }
   </div>
 
+  <form class="delivery-filters" aria-label="Delivery filters"
+    [formGroup]="deliveryForm" (ngSubmit)="applyDeliveryFilters()">
+    <div class="delivery-filter-fields">
+      <mat-form-field appearance="outline" floatLabel="always">
+        <mat-label>Origin warehouse</mat-label>
+        <mat-select formControlName="warehouseId">
+          <mat-option value="">All warehouses</mat-option>
+          @for (warehouse of warehouses; track warehouse.id) {
+            <mat-option [value]="warehouse.id">{{ warehouse.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" floatLabel="always">
+        <mat-label>Delivery from (UTC+3)</mat-label>
+        <input matInput type="date" formControlName="deliveryFrom" />
+      </mat-form-field>
+      <mat-form-field appearance="outline" floatLabel="always">
+        <mat-label>Delivery through (UTC+3)</mat-label>
+        <input matInput type="date" formControlName="deliveryTo" />
+      </mat-form-field>
+    </div>
+    @if (invalidDeliveryRange()) {
+      <p class="delivery-filter-error" role="alert">Enter valid delivery dates in chronological order.</p>
+    }
+    <div class="delivery-filter-actions">
+      <button mat-flat-button type="submit">Apply delivery filters</button>
+      <button mat-stroked-button type="button" [attr.aria-pressed]="!!deliveryFilters().overdue"
+        (click)="toggleOverdue()">Overdue only</button>
+      <button mat-button type="button" (click)="clearDeliveryFilters()">Clear delivery filters</button>
+    </div>
+  </form>
+
   <section class="shipments-list" aria-label="Shipment list" aria-live="polite">
     @if (loadStatus() === 'loading') {
       <p>Loading shipments...</p>
@@ -80,7 +112,8 @@
           </li>
         }
       </ul>
-    } @else if (loadStatus() === 'success' && (selectedStatus() !== null || searchControl.value.trim())) {
+    } @else if (loadStatus() === 'success' &&
+      (selectedStatus() !== null || searchControl.value.trim() || hasDeliveryFilters())) {
       <p>No shipments match your search or filters.</p>
     } @else if (loadStatus() !== 'loading' && loadStatus() !== 'error') {
       <p>{{ archived() ? 'No archived shipments yet.' : 'No active shipments yet.' }}</p>

@@ -9,6 +9,18 @@ export const shipmentStatusLabels: Readonly<Record<ShipmentStatus, string>> = {
 
 export const DEFAULT_SHIPMENT_PAGE_SIZE = 10;
 
+export interface ShipmentDeliveryFilters {
+  readonly warehouseId?: string;
+  readonly deliveryFrom?: string;
+  readonly deliveryTo?: string;
+  readonly overdue?: boolean;
+}
+
+export function sameShipmentDeliveryFields(a: ShipmentDeliveryFilters, b: ShipmentDeliveryFilters): boolean {
+  return a.warehouseId === b.warehouseId && a.deliveryFrom === b.deliveryFrom &&
+    a.deliveryTo === b.deliveryTo;
+}
+
 export interface Shipment {
   readonly id: string;
   readonly trackingNumber: string;

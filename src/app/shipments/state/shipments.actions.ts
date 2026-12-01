@@ -1,6 +1,7 @@
 import {
   DEFAULT_SHIPMENT_PAGE_SIZE,
   type CreateShipmentInput,
+  type ShipmentDeliveryFilters,
   type ShipmentStatus,
 } from '../shipment.model';
 
@@ -29,5 +30,6 @@ export class LoadShipments {
     public readonly page = 1,
     public readonly pageSize = DEFAULT_SHIPMENT_PAGE_SIZE,
     public readonly archived = false,
+    public readonly delivery: ShipmentDeliveryFilters = {},
   ) {}
 }

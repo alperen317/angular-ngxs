@@ -42,20 +42,33 @@ h1 {
 
 .shipment-controls,
 .archive-filters,
-.shipment-filters {
+.shipment-filters,
+.delivery-filter-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
 }
 
 .archive-filters,
-.shipment-filters {
+.shipment-filters,
+.delivery-filters {
   margin-block-end: 1rem;
 
   button[aria-pressed='true'] {
     background: var(--mat-sys-primary-container);
     color: var(--mat-sys-on-primary-container);
   }
+}
+
+.delivery-filter-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  column-gap: 0.75rem;
+}
+
+.delivery-filter-error {
+  margin: 0 0 0.75rem;
+  color: var(--mat-sys-error);
 }
 
 .shipments-list {
