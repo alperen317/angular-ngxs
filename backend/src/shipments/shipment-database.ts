@@ -1,0 +1,81 @@
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import Database from 'better-sqlite3';
+
+import { shipmentStatuses, type ShipmentDetail } from './shipment.model';
+import { generateMockShipments } from './mock-shipments.js';
+import { sampleShipments } from './sample-shipments';
+
+const statusValues = Object.values(shipmentStatuses).map((status) => `'${status}'`).join(', ');
+const schema = `
+  CREATE TABLE shipments (
+    position INTEGER PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
+    tracking_number TEXT NOT NULL UNIQUE,
+    origin_warehouse_id TEXT NOT NULL,
+    destination_city TEXT NOT NULL,
+    estimated_delivery_at TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN (${statusValues}))
+  ) STRICT;
+
+  CREATE TABLE shipment_status_history (
+    position INTEGER PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
+    shipment_id TEXT NOT NULL REFERENCES shipments(id) ON DELETE CASCADE,
+    from_status TEXT CHECK (from_status IN (${statusValues})),
+    to_status TEXT NOT NULL CHECK (to_status IN (${statusValues})),
+    changed_at TEXT NOT NULL
+  ) STRICT;
+
+  CREATE INDEX shipment_history_order ON shipment_status_history(shipment_id, position);
+`;
+
+export const insertStatusEvent = `
+  INSERT INTO shipment_status_history (id, shipment_id, from_status, to_status, changed_at)
+  VALUES (@id, @shipmentId, @fromStatus, @toStatus, @changedAt)
+`;
+
+export function openShipmentDatabase(
+  loadSeed: () => readonly ShipmentDetail[] = () =>
+    generateMockShipments(process.env.MOCK_SHIPMENT_COUNT, sampleShipments),
+): Database.Database {
+  const path = process.env.SHIPMENTS_DB_PATH ?? resolve(__dirname, '../../data/shipments.sqlite');
+  if (path !== ':memory:') {
+    mkdirSync(dirname(resolve(path)), { recursive: true });
+  }
+  const database = new Database(path);
+
+  try {
+    database.pragma('foreign_keys = ON');
+    database.transaction(() => {
+      const version = database.pragma('user_version', { simple: true });
+      if (version === 1) {
+        return;
+      }
+      if (version !== 0) {
+        throw new Error(`Unsupported shipment database schema version: ${version}.`);
+      }
+
+      database.exec(schema);
+      const insertShipment = database.prepare(`
+        INSERT INTO shipments (
+          id, tracking_number, origin_warehouse_id, destination_city, estimated_delivery_at, status
+        ) VALUES (
+          @id, @trackingNumber, @originWarehouseId, @destinationCity, @estimatedDeliveryAt, @status
+        )
+      `);
+      const insertEvent = database.prepare(insertStatusEvent);
+      for (const { history, ...shipment } of loadSeed()) {
+        insertShipment.run(shipment);
+        for (const event of history) {
+          insertEvent.run({ ...event, shipmentId: shipment.id });
+        }
+      }
+      database.pragma('user_version = 1');
+    }).immediate();
+    return database;
+  } catch (error) {
+    database.close();
+    throw error;
+  }
+}

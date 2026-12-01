@@ -311,6 +311,14 @@ The creation event has a null `fromStatus` and Angular displays it as
 **Created as Preparing**. A shipment still in preparation has only that
 event. Later events record each transition up to the current status.
 
+## Step 30: Initialize SQLite
+
+Run `npm --prefix backend run db:init` to create the SQLite schema and seed
+the shipment summaries and their histories. The default database file is
+`backend/data/shipments.sqlite`. Set `SHIPMENTS_DB_PATH` to use a different
+file. Set `MOCK_SHIPMENT_COUNT` before initializing a fresh file to change its
+initial size. Re-running initialization preserves the existing data.
+
 ## Verification
 
 ```sh
