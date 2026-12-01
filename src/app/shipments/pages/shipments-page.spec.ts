@@ -1,6 +1,8 @@
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { MatSelectHarness } from '@angular/material/select/testing';
 import { provideRouter, Router } from '@angular/router';
 import { provideStore } from '@ngxs/store';
 
@@ -41,24 +43,52 @@ describe('ShipmentsPage', () => {
     expect(app).toBeTruthy();
   });
 
-  it('renders a shipment after the add button dispatches an action', async () => {
+  it('retains the form after a failed save and reloads the current page after a retry', async () => {
     const fixture = TestBed.createComponent(ShipmentsPage);
-    await TestBed.inject(Router).navigateByUrl('/');
+    await TestBed.inject(Router).navigateByUrl('/?q=ankara&page=2&pageSize=2');
     fixture.detectChanges();
-    http.expectOne('/api/shipments').flush({ items: [], total: 0 });
+    const listUrl = '/api/shipments?q=ankara&page=2&pageSize=2';
+    http.expectOne(listUrl).flush({ items: [], total: 3, page: 2, pageSize: 2 });
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
-    const addButton = compiled.querySelector<HTMLButtonElement>('button')!;
-
-    expect(compiled.querySelector('h1')?.textContent).toBe('Shipments');
-    expect(compiled.querySelector('li')).toBeNull();
-    expect(addButton.disabled).toBeFalse();
-
-    addButton.click();
+    compiled.querySelector<HTMLButtonElement>('.shipment-controls button')!.click();
     fixture.detectChanges();
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    const warehouse = await loader.getHarness(MatSelectHarness);
+    await warehouse.clickOptions({ text: 'Warehouse 1' });
+    const city = compiled.querySelector<HTMLInputElement>('input[formControlName="destinationCity"]')!;
+    city.value = 'Ankara';
+    city.dispatchEvent(new Event('input'));
+    const delivery = compiled.querySelector<HTMLInputElement>('input[type="datetime-local"]')!;
+    delivery.value = new Date(Date.now() + 86_400_000).toISOString().slice(0, 16);
+    delivery.dispatchEvent(new Event('input'));
+    const expectedDelivery = new Date(`${delivery.value}+03:00`).toISOString();
+    const submit = compiled.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    submit.click();
+    fixture.detectChanges();
+    expect(submit.disabled).toBeTrue();
+    const first = http.expectOne({ method: 'POST', url: '/api/shipments' });
+    expect(first.request.body.estimatedDeliveryAt).toBe(expectedDelivery);
+    first.flush(null, { status: 503, statusText: 'Unavailable' });
+    fixture.detectChanges();
+    expect(compiled.querySelector('[role="alert"]')?.textContent).toContain('could not be created');
+    expect(city.value).toBe('Ankara');
+    expect(submit.disabled).toBeFalse();
 
-    expect(compiled.querySelector('li')?.textContent).toContain('SHP-1001');
-    expect(addButton.disabled).toBeTrue();
+    submit.click();
+    const created: Shipment = {
+      ...delivered,
+      id: 'shipment-new',
+      trackingNumber: 'SHP-20501',
+      destinationCity: 'Ankara',
+      status: 'PREPARING',
+    };
+    http.expectOne({ method: 'POST', url: '/api/shipments' }).flush({ ...created, history: [] });
+    http.expectOne({ method: 'GET', url: listUrl }).flush({ items: [created], total: 4 });
+    fixture.detectChanges();
+    expect(compiled.querySelector('form')).toBeNull();
+    expect(compiled.querySelector('.shipment-created a')?.textContent).toContain('SHP-20501');
+    expect(compiled.querySelector('.shipments-list')?.textContent).toContain('SHP-20501');
   });
 
   it('initializes the filter from the URL and clears only the status parameter', async () => {

@@ -3,8 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideStore, Store } from '@ngxs/store';
 
-import type { Shipment } from '../shipment.model';
-import { AddShipment, LoadShipments, SetStatusFilter } from './shipments.actions';
+import type { CreateShipmentInput, Shipment, ShipmentDetail } from '../shipment.model';
+import { CreateShipment, LoadShipments, SetStatusFilter } from './shipments.actions';
 import { ShipmentsState } from './shipments.state';
 
 const shipment: Shipment = {
@@ -29,7 +29,7 @@ describe('ShipmentsState.items', () => {
 
     store.reset({
       ...store.snapshot(),
-      shipments: { items: [shipment], total: 1, selectedStatus: null, loadStatus: 'idle' },
+      shipments: { ...store.snapshot().shipments, items: [shipment], total: 1 },
     });
 
     expect(items()).toEqual([shipment]);
@@ -43,8 +43,10 @@ describe('SetStatusFilter', () => {
     });
     const store = TestBed.inject(Store);
     const delivered: Shipment = { ...shipment, id: 'shipment-2', status: 'DELIVERED' };
-    store.dispatch(new AddShipment(shipment));
-    store.dispatch(new AddShipment(delivered));
+    store.reset({
+      ...store.snapshot(),
+      shipments: { ...store.snapshot().shipments, items: [shipment, delivered], total: 2 },
+    });
     const originalItems = store.selectSnapshot(ShipmentsState.items);
 
     store.dispatch(new SetStatusFilter('DELIVERED'));
@@ -56,19 +58,30 @@ describe('SetStatusFilter', () => {
   });
 });
 
-describe('AddShipment', () => {
-  it('appends a shipment once without mutating the previous list', () => {
+describe('CreateShipment', () => {
+  it('makes one request while saving and keeps the server detail as the result', () => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideStore([ShipmentsState])],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideStore([ShipmentsState])],
     });
     const store = TestBed.inject(Store);
-    const initialItems = store.selectSnapshot(ShipmentsState.items);
+    const http = TestBed.inject(HttpTestingController);
+    const input: CreateShipmentInput = {
+      originWarehouseId: shipment.originWarehouseId,
+      destinationCity: shipment.destinationCity,
+      estimatedDeliveryAt: shipment.estimatedDeliveryAt,
+    };
+    const created: ShipmentDetail = { ...shipment, status: 'PREPARING', history: [] };
 
-    store.dispatch(new AddShipment(shipment));
-    store.dispatch(new AddShipment(shipment));
+    store.dispatch(new CreateShipment(input));
+    store.dispatch(new CreateShipment(input));
+    expect(store.selectSnapshot(ShipmentsState.creation)).toEqual({ status: 'saving' });
+    const request = http.expectOne({ method: 'POST', url: '/api/shipments' });
+    expect(request.request.body).toEqual(input);
+    request.flush(created, { status: 201, statusText: 'Created' });
 
-    expect(initialItems).toEqual([]);
-    expect(store.selectSnapshot(ShipmentsState.items)).toEqual([shipment]);
+    expect(store.selectSnapshot(ShipmentsState.creation)).toEqual({ status: 'success', shipment: created });
+    expect(store.selectSnapshot(ShipmentsState.items)).toEqual([]);
+    http.verify();
   });
 });
 
@@ -110,7 +123,10 @@ describe('LoadShipments', () => {
   });
 
   it('preserves the previous items when loading fails and allows a retry', () => {
-    store.dispatch(new AddShipment(shipment));
+    store.reset({
+      ...store.snapshot(),
+      shipments: { ...store.snapshot().shipments, items: [shipment], total: 1 },
+    });
     const failure = jasmine.createSpy('failure');
     store.dispatch(new LoadShipments(null)).subscribe({ error: failure });
     http.expectOne('/api/shipments').flush(null, { status: 503, statusText: 'Unavailable' });

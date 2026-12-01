@@ -1,9 +1,17 @@
-import { DEFAULT_SHIPMENT_PAGE_SIZE, type Shipment, type ShipmentStatus } from '../shipment.model';
+import {
+  DEFAULT_SHIPMENT_PAGE_SIZE,
+  type CreateShipmentInput,
+  type ShipmentStatus,
+} from '../shipment.model';
 
-export class AddShipment {
-  static readonly type = '[Shipments] Add Shipment';
+export class CreateShipment {
+  static readonly type = '[Shipments] Create Shipment';
 
-  constructor(public readonly shipment: Shipment) {}
+  constructor(public readonly input: CreateShipmentInput) {}
+}
+
+export class ResetShipmentCreation {
+  static readonly type = '[Shipments] Reset Shipment Creation';
 }
 
 export class SetStatusFilter {

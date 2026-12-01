@@ -49,17 +49,13 @@ test uses `store.reset` to provide test data.
 
 ## Step 7: Add a shipment
 
-Open the development server and click **Add sample shipment**. The button
-dispatches `AddShipment` with one local sample. The state handler uses
-`patchState` to append it, and the screen reads the updated list through
-`selectSignal`. In Redux DevTools, select **[Shipments] Add Shipment** and
-open **Diff** to see the new item. Refresh the page to restore the empty list.
+This step added a temporary sample through `AddShipment`. The state handler
+used `patchState` to append it, and the screen read the updated list through
+`selectSignal`. Step 33 replaces the sample action with a saved form.
 
 ## Step 8: Filter shipments by status
 
-Add the sample shipment, then choose **Delivered**. The list shows no matches.
-Choose **In transit** or **All** to bring the sample back. In Redux DevTools,
-`SetStatusFilter` changes `shipments.selectedStatus`, while
+In Redux DevTools, `SetStatusFilter` changes `shipments.selectedStatus`, while
 `ShipmentsState.visibleItems` derives the visible list from the original items.
 A `null` status means all shipments are shown.
 
@@ -195,8 +191,7 @@ filtered total. Invalid pagination values return HTTP 400.
 Open `/?page=2&pageSize=2` to see the second page of the sample data.
 The paginator loads after the first successful response. It updates the URL,
 and NGXS loads the matching page from the API. Its count uses `total` from the
-API response. The **Add sample shipment**
-button still adds a local demo item and does not change the server count.
+API response.
 
 Search, status changes, and page-size changes go back to page 1. Opening a
 page beyond the last result redirects to the last available page if there
@@ -335,6 +330,15 @@ To try another seed size, set `MOCK_SHIPMENT_COUNT` with a fresh database path.
 The API returns HTTP 201 with the new detail, including a generated tracking
 number and its initial `PREPARING` event. Invalid input returns HTTP 400.
 The shipment and creation event are committed together.
+
+## Step 33: Create shipments from Angular
+
+Use **New shipment** to enter the origin warehouse, destination, and estimated
+delivery (UTC+3). The **Create shipment** button dispatches `CreateShipment`.
+In Redux DevTools, inspect `shipments.creation.status` as the request moves
+through saving, success, or error. On success the page refreshes the active
+list query and links to the new detail. A failed request keeps the form open
+with its values ready for a retry.
 
 ## Verification
 

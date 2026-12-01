@@ -4,6 +4,7 @@ import type { Observable } from 'rxjs';
 
 import {
   DEFAULT_SHIPMENT_PAGE_SIZE,
+  type CreateShipmentInput,
   type ShipmentDetail,
   type ShipmentStatus,
   type ShipmentsListResponse,
@@ -12,6 +13,10 @@ import {
 @Injectable({ providedIn: 'root' })
 export class ShipmentsService {
   private readonly http = inject(HttpClient);
+
+  create(input: CreateShipmentInput): Observable<ShipmentDetail> {
+    return this.http.post<ShipmentDetail>('/api/shipments', input);
+  }
 
   getById(id: string): Observable<ShipmentDetail> {
     return this.http.get<ShipmentDetail>(`/api/shipments/${encodeURIComponent(id)}`);

@@ -3,21 +3,36 @@ import { Action, Selector, State, type StateContext } from '@ngxs/store';
 import { type Observable, tap } from 'rxjs';
 
 import { ShipmentsService } from '../data-access/shipments.service';
-import type { Shipment, ShipmentStatus, ShipmentsListResponse } from '../shipment.model';
-import { AddShipment, LoadShipments, SetStatusFilter } from './shipments.actions';
+import type { Shipment, ShipmentDetail, ShipmentStatus, ShipmentsListResponse } from '../shipment.model';
+import {
+  CreateShipment,
+  LoadShipments,
+  ResetShipmentCreation,
+  SetStatusFilter,
+} from './shipments.actions';
 
 type LoadStatus = 'idle' | 'loading' | 'success' | 'error';
+type CreationState =
+  | { readonly status: 'idle' | 'saving' | 'error' }
+  | { readonly status: 'success'; readonly shipment: ShipmentDetail };
 
 interface ShipmentsStateModel {
   readonly items: readonly Shipment[];
   readonly total: number;
   readonly selectedStatus: ShipmentStatus | null;
   readonly loadStatus: LoadStatus;
+  readonly creation: CreationState;
 }
 
 @State<ShipmentsStateModel>({
   name: 'shipments',
-  defaults: { items: [], total: 0, selectedStatus: null, loadStatus: 'idle' },
+  defaults: {
+    items: [],
+    total: 0,
+    selectedStatus: null,
+    loadStatus: 'idle',
+    creation: { status: 'idle' },
+  },
 })
 @Injectable()
 export class ShipmentsState {
@@ -44,18 +59,38 @@ export class ShipmentsState {
   }
 
   @Selector()
+  static creation(state: ShipmentsStateModel): CreationState {
+    return state.creation;
+  }
+
+  @Selector()
   static visibleItems({ items, selectedStatus }: ShipmentsStateModel): readonly Shipment[] {
     return selectedStatus === null ? items : items.filter(({ status }) => status === selectedStatus);
   }
 
-  @Action(AddShipment)
-  addShipment(ctx: StateContext<ShipmentsStateModel>, { shipment }: AddShipment): void {
-    const { items } = ctx.getState();
-    if (items.some(({ id }) => id === shipment.id)) {
+  @Action(CreateShipment)
+  createShipment(
+    ctx: StateContext<ShipmentsStateModel>,
+    { input }: CreateShipment,
+  ): Observable<ShipmentDetail> | void {
+    if (ctx.getState().creation.status === 'saving') {
       return;
     }
 
-    ctx.patchState({ items: [...items, shipment] });
+    ctx.patchState({ creation: { status: 'saving' } });
+    return this.service.create(input).pipe(
+      tap({
+        next: (shipment) => ctx.patchState({ creation: { status: 'success', shipment } }),
+        error: () => ctx.patchState({ creation: { status: 'error' } }),
+      }),
+    );
+  }
+
+  @Action(ResetShipmentCreation)
+  resetCreation(ctx: StateContext<ShipmentsStateModel>): void {
+    if (ctx.getState().creation.status !== 'saving') {
+      ctx.patchState({ creation: { status: 'idle' } });
+    }
   }
 
   @Action(SetStatusFilter)

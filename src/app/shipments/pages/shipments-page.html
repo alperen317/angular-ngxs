@@ -3,10 +3,10 @@
     <h1>Shipments</h1>
     <div class="shipment-controls">
       <button mat-stroked-button type="button"
-        [disabled]="sampleAdded() || loadStatus() === 'loading' ||
-          !!searchControl.value.trim() || pagination().page !== 1"
-        (click)="addSampleShipment()">
-        Add sample shipment
+        [attr.aria-expanded]="showCreateForm()"
+        [disabled]="showCreateForm() || creationState().status === 'saving'"
+        (click)="openCreateForm()">
+        New shipment
       </button>
       <button mat-flat-button type="button"
         [disabled]="loadStatus() === 'loading'" (click)="loadShipments()">
@@ -14,6 +14,52 @@
       </button>
     </div>
   </header>
+
+  @let creation = creationState();
+  @if (showCreateForm()) {
+    <section class="shipment-create" aria-labelledby="create-shipment-heading">
+      <h2 id="create-shipment-heading">Create shipment</h2>
+      <form [formGroup]="createForm" (ngSubmit)="createShipment()">
+        <div class="shipment-create-fields">
+          <mat-form-field appearance="outline" floatLabel="always">
+            <mat-label>Origin warehouse</mat-label>
+            <mat-select formControlName="originWarehouseId" required>
+              <mat-option value="warehouse-1">Warehouse 1</mat-option>
+              <mat-option value="warehouse-2">Warehouse 2</mat-option>
+            </mat-select>
+            <mat-error>Select a warehouse.</mat-error>
+          </mat-form-field>
+          <mat-form-field appearance="outline" floatLabel="always">
+            <mat-label>Destination city</mat-label>
+            <input matInput formControlName="destinationCity" maxlength="80" required />
+            <mat-error>Enter a destination city.</mat-error>
+          </mat-form-field>
+          <mat-form-field appearance="outline" floatLabel="always">
+            <mat-label>Estimated delivery (UTC+3)</mat-label>
+            <input matInput type="datetime-local" formControlName="estimatedDeliveryAt" required />
+            <mat-error>Choose a future date and time.</mat-error>
+          </mat-form-field>
+        </div>
+        @if (creation.status === 'error') {
+          <p class="shipment-create-error" role="alert">The shipment could not be created. Try again.</p>
+        }
+        <div class="shipment-controls">
+          <button mat-flat-button type="submit" [disabled]="creation.status === 'saving'">
+            {{ creation.status === 'saving' ? 'Creating...' : 'Create shipment' }}
+          </button>
+          <button mat-button type="button" [disabled]="creation.status === 'saving'"
+            (click)="closeCreateForm()">Cancel</button>
+        </div>
+      </form>
+    </section>
+  } @else if (creation.status === 'success') {
+    <p class="shipment-created" role="status">
+      Shipment
+      <a class="shipment-link" [routerLink]="['/shipments', creation.shipment.id]"
+        queryParamsHandling="preserve">{{ creation.shipment.trackingNumber }}</a>
+      was created.
+    </p>
+  }
 
   <mat-form-field appearance="outline" class="shipment-search">
     <mat-label>Search shipments</mat-label>
@@ -45,12 +91,8 @@
       <ul aria-label="Shipments">
         @for (shipment of visibleShipments(); track shipment.id) {
           <li>
-            @if (shipment.id === sampleShipmentId) {
-              <strong>{{ shipment.trackingNumber }}</strong>
-            } @else {
-              <a class="shipment-link" [routerLink]="['/shipments', shipment.id]"
-                queryParamsHandling="preserve">{{ shipment.trackingNumber }}</a>
-            }
+            <a class="shipment-link" [routerLink]="['/shipments', shipment.id]"
+              queryParamsHandling="preserve">{{ shipment.trackingNumber }}</a>
             <span>{{ shipment.destinationCity }}</span>
             <span class="shipment-status">{{ statusLabels[shipment.status] }}</span>
           </li>
