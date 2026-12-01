@@ -540,7 +540,8 @@ distribution.
 
 Open the same in-transit shipment in two tabs. In the first tab, save **Delayed**.
 In the second tab, keep the original page open and try to save **Delivered**.
-The API rejects the stale version with HTTP 409.
+The API rejects the stale version with HTTP 409. A warning below the shipment
+title reports the rejected save and whether the latest details loaded.
 
 On the second tab, open **NGXS Activity** without leaving the detail page.
 Select the failed status save or the linked **Reload Shipment After Conflict**

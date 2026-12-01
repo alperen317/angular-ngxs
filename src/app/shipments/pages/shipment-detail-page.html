@@ -4,6 +4,7 @@
   </a>
 
   @let detail = view();
+  @let statusSave = saveStatus();
   <header class="detail-heading">
     <div class="detail-title">
       <h1>{{ detail.shipment?.trackingNumber ?? 'Shipment details' }}</h1>
@@ -30,6 +31,28 @@
       }
     </div>
   </header>
+
+  @if (detail.shipment; as current) {
+    @if (statusSave === 'refreshing') {
+      <div class="status-conflict" role="status">
+        <strong>Status update rejected (HTTP 409)</strong>
+        <p>This shipment changed in another session. Loading the latest details…</p>
+      </div>
+    } @else if (statusSave === 'conflict' || statusSave === 'refresh-error') {
+      <div class="status-conflict" #conflictAlert role="alert" tabindex="-1">
+        <strong>Status update rejected (HTTP 409)</strong>
+        @if (statusSave === 'refresh-error') {
+          <p>The latest shipment details could not be loaded. Reload before trying again.</p>
+          <button mat-stroked-button type="button" [disabled]="mutationPending()"
+            (click)="reloadAfterConflict(current.id, 'status')">Reload shipment</button>
+        } @else if (current.archivedAt) {
+          <p>This shipment was archived. Restore it before making changes.</p>
+        } @else {
+          <p>The latest status is shown. Review it before trying again.</p>
+        }
+      </div>
+    }
+  }
 
   @if (activityEnabled) {
     <div class="detail-activity" id="shipment-detail-activity" [hidden]="!showActivity()">
@@ -101,22 +124,14 @@
           </section>
         }
 
-        @if (!shipment.archivedAt && (nextStatuses().length || saveStatus() !== 'idle')) {
+        @if (!shipment.archivedAt && (nextStatuses().length || statusSave === 'success')) {
           <section class="detail-card status-update" aria-labelledby="update-status-heading">
             <h2 id="update-status-heading">Update status</h2>
-            @if (saveStatus() === 'saving') {
+            @if (statusSave === 'saving') {
               <p role="status">Saving status...</p>
-            } @else if (saveStatus() === 'refreshing') {
-              <p role="status">The shipment changed on the server. Checking the latest status...</p>
-            } @else if (saveStatus() === 'success') {
+            } @else if (statusSave === 'success') {
               <p role="status">Status updated.</p>
-            } @else if (saveStatus() === 'conflict') {
-              <p role="status">The shipment changed on the server. The latest status is shown.</p>
-            } @else if (saveStatus() === 'refresh-error') {
-              <p role="alert">The latest status could not be loaded. Reload the shipment before trying again.</p>
-              <button mat-stroked-button type="button" [disabled]="mutationPending()"
-                (click)="reloadAfterConflict(shipment.id, 'status')">Reload shipment</button>
-            } @else if (saveStatus() === 'error') {
+            } @else if (statusSave === 'error') {
               <p role="alert">The status could not be saved. Try again.</p>
             }
 
@@ -134,7 +149,7 @@
                   mat-flat-button
                   type="submit"
                   [disabled]="statusControl.value === null || mutationPending() ||
-                    saveStatus() === 'refresh-error' || editingShipment() !== null"
+                    statusSave === 'refresh-error' || editingShipment() !== null"
                 >
                   Save status
                 </button>

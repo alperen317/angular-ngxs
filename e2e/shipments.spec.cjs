@@ -124,11 +124,29 @@ test('keeps a valid status draft after a second tab changes the shipment', async
   const save = stale.getByRole('button', { name: 'Save status' });
   await save.click();
   expect((await rejected).status()).toBe(409);
-  await expect(stale.getByText('The shipment changed on the server. The latest status is shown.')).toBeVisible();
+  const warning = stale.getByRole('alert').filter({ hasText: 'Status update rejected (HTTP 409)' });
+  await expect(warning).toContainText('The latest status is shown.');
   await expect(stale.locator('.shipment-status')).toHaveText('Delayed');
   await expect(draft).toContainText('Delivered');
   await save.click();
   await expect(stale.getByText('From Delayed to Delivered', { exact: true })).toBeVisible();
+});
+
+test('keeps the status conflict visible after another tab archives the shipment', async ({ page, context }) => {
+  const stale = await context.newPage();
+  await stale.setViewportSize({ width: 390, height: 760 });
+  const detail = '/shipments/shipment-101';
+  await Promise.all([page.goto(detail), stale.goto(detail)]);
+  await chooseOption(stale, stale.getByRole('combobox', { name: 'Next status' }), 'Delivered');
+  await page.getByRole('button', { name: 'Archive shipment' }).click();
+  await expect(page.getByRole('button', { name: 'Restore shipment' })).toBeVisible();
+
+  await stale.getByRole('button', { name: 'Save status' }).click();
+  const warning = stale.getByRole('alert').filter({ hasText: 'Status update rejected (HTTP 409)' });
+  await expect(warning).toContainText('This shipment was archived.');
+  await expect(warning).toBeFocused();
+  await expect(warning).toBeInViewport();
+  await expect(stale.getByRole('button', { name: 'Save status' })).toHaveCount(0);
 });
 
 test('keeps mobile results visible and lets users remove an applied filter', async ({ page }) => {

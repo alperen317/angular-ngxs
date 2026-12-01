@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, isDevMode, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, isDevMode, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
@@ -50,6 +50,7 @@ export class ShipmentDetailPage {
   private readonly route = inject(ActivatedRoute);
   private readonly store = inject(Store);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly conflictAlert = viewChild<ElementRef<HTMLElement>>('conflictAlert');
 
   protected readonly view = this.store.selectSignal(ShipmentDetailState.view);
   protected readonly activityEnabled = isDevMode();
@@ -83,6 +84,8 @@ export class ShipmentDetailPage {
   });
 
   constructor() {
+    effect(() => this.conflictAlert()?.nativeElement.focus());
+
     let draftShipmentId: string | null = null;
     effect(() => {
       const id = this.shipmentId();
