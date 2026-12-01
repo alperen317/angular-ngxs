@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
@@ -9,8 +9,20 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { distinctUntilChanged, filter, map } from 'rxjs';
 
-import { shipmentStatusLabels, type ShipmentStatus } from '../shipment.model';
-import { LoadShipmentDetail, UpdateShipmentStatus } from '../state/shipment-detail.actions';
+import { ShipmentInputForm } from '../components/shipment-input-form';
+import {
+  shipmentStatusLabels,
+  type CreateShipmentInput,
+  type ShipmentDetail,
+  type ShipmentStatus,
+  type UpdateShipmentDetailsInput,
+} from '../shipment.model';
+import {
+  LoadShipmentDetail,
+  ResetShipmentDetailsEdit,
+  UpdateShipmentDetails,
+  UpdateShipmentStatus,
+} from '../state/shipment-detail.actions';
 import { ShipmentDetailState } from '../state/shipment-detail.state';
 
 const nextStatuses: Readonly<Record<ShipmentStatus, readonly ShipmentStatus[]>> = {
@@ -22,7 +34,10 @@ const nextStatuses: Readonly<Record<ShipmentStatus, readonly ShipmentStatus[]>> 
 
 @Component({
   selector: 'app-shipment-detail-page',
-  imports: [DatePipe, MatButton, MatFormField, MatLabel, MatOption, MatSelect, ReactiveFormsModule, RouterLink],
+  imports: [
+    DatePipe, MatButton, MatFormField, MatLabel, MatOption, MatSelect, ReactiveFormsModule,
+    RouterLink, ShipmentInputForm,
+  ],
   templateUrl: './shipment-detail-page.html',
   styleUrl: './shipment-detail-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,13 +45,18 @@ const nextStatuses: Readonly<Record<ShipmentStatus, readonly ShipmentStatus[]>> 
 export class ShipmentDetailPage {
   private readonly route = inject(ActivatedRoute);
   private readonly store = inject(Store);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly view = this.store.selectSignal(ShipmentDetailState.view);
   protected readonly saveStatus = this.store.selectSignal(ShipmentDetailState.saveStatus);
+  protected readonly detailSaveStatus = this.store.selectSignal(ShipmentDetailState.detailSaveStatus);
+  protected readonly editingShipment = signal<ShipmentDetail | null>(null);
   protected readonly statusLabels = shipmentStatusLabels;
   protected readonly statusControl = new FormControl<ShipmentStatus | null>(null);
   protected readonly statusForm = new FormGroup({ status: this.statusControl });
   private readonly shipment = computed(() => this.view().shipment);
+  private readonly shipmentStatus = computed(() => this.shipment()?.status);
+  private readonly shipmentId = computed(() => this.view().id);
   protected readonly nextStatuses = computed(() => {
     const shipment = this.shipment();
     return shipment === null ? [] : nextStatuses[shipment.status];
@@ -44,7 +64,8 @@ export class ShipmentDetailPage {
 
   constructor() {
     effect(() => {
-      this.shipment();
+      this.shipmentId();
+      this.shipmentStatus();
       this.statusControl.reset(null, { emitEvent: false });
     });
 
@@ -53,7 +74,10 @@ export class ShipmentDetailPage {
       filter((id): id is string => id !== null),
       distinctUntilChanged(),
       takeUntilDestroyed(),
-    ).subscribe((id) => this.load(id));
+    ).subscribe((id) => {
+      this.closeEdit();
+      this.load(id);
+    });
   }
 
   protected load(id: string): void {
@@ -63,6 +87,48 @@ export class ShipmentDetailPage {
     });
   }
 
+  protected openEdit(shipment: ShipmentDetail): void {
+    this.store.dispatch(new ResetShipmentDetailsEdit(shipment.id));
+    this.editingShipment.set(shipment);
+  }
+
+  protected closeEdit(): void {
+    this.editingShipment.set(null);
+  }
+
+  protected saveDetails(draft: CreateShipmentInput): void {
+    const original = this.editingShipment();
+    if (!original || this.detailSaveStatus() === 'saving' || this.saveStatus() === 'saving') {
+      return;
+    }
+    const changes: UpdateShipmentDetailsInput = {
+      ...(draft.originWarehouseId !== original.originWarehouseId && {
+        originWarehouseId: draft.originWarehouseId,
+      }),
+      ...(draft.destinationCity !== original.destinationCity && {
+        destinationCity: draft.destinationCity,
+      }),
+      ...(draft.estimatedDeliveryAt !== original.estimatedDeliveryAt && {
+        estimatedDeliveryAt: draft.estimatedDeliveryAt,
+      }),
+    };
+    if (!Object.keys(changes).length) {
+      this.closeEdit();
+      return;
+    }
+    this.store.dispatch(new UpdateShipmentDetails(original.id, changes))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          if (this.editingShipment() === original) {
+            this.closeEdit();
+          }
+        },
+        // The original facts and the form draft are both preserved on failure.
+        error: () => {},
+      });
+  }
+
   protected save(id: string): void {
     const status = this.statusControl.value;
     const saveStatus = this.saveStatus();
@@ -70,6 +136,8 @@ export class ShipmentDetailPage {
       status === null ||
       saveStatus === 'saving' ||
       saveStatus === 'conflict' ||
+      this.editingShipment() !== null ||
+      this.detailSaveStatus() === 'saving' ||
       !this.nextStatuses().includes(status)
     ) {
       return;

@@ -8,6 +8,7 @@ import {
   type ShipmentDetail,
   type ShipmentStatus,
   type ShipmentsListResponse,
+  type UpdateShipmentDetailsInput,
 } from '../shipment.model';
 
 @Injectable({ providedIn: 'root' })
@@ -20,6 +21,10 @@ export class ShipmentsService {
 
   getById(id: string): Observable<ShipmentDetail> {
     return this.http.get<ShipmentDetail>(`/api/shipments/${encodeURIComponent(id)}`);
+  }
+
+  updateDetails(id: string, changes: UpdateShipmentDetailsInput): Observable<ShipmentDetail> {
+    return this.http.patch<ShipmentDetail>(`/api/shipments/${encodeURIComponent(id)}`, changes);
   }
 
   updateStatus(id: string, status: ShipmentStatus): Observable<ShipmentDetail> {

@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideStore, Store } from '@ngxs/store';
 
 import type { Shipment, ShipmentDetail, ShipmentStatusEvent } from '../shipment.model';
-import { LoadShipmentDetail, UpdateShipmentStatus } from './shipment-detail.actions';
+import { LoadShipmentDetail, UpdateShipmentDetails, UpdateShipmentStatus } from './shipment-detail.actions';
 import { ShipmentDetailState } from './shipment-detail.state';
 
 const shipment: Shipment = {
@@ -45,6 +45,7 @@ describe('ShipmentDetailState', () => {
       shipment: null,
       loadStatus: 'loading',
       savesById: {},
+      detailSavesById: {},
     });
 
     http.expectOne({ method: 'GET', url: '/api/shipments/shipment-102' }).flush(shipment);
@@ -53,6 +54,7 @@ describe('ShipmentDetailState', () => {
       shipment,
       loadStatus: 'success',
       savesById: {},
+      detailSavesById: {},
     });
   });
 
@@ -118,6 +120,48 @@ describe('ShipmentDetailState', () => {
 
     expect(store.selectSnapshot(ShipmentDetailState.saveStatus)).toBe('success');
     expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(updated);
+  });
+
+  it('retains the saved data on detail failure and accepts a retry for the same shipment', () => {
+    const current: ShipmentDetail = { ...shipment, status: 'IN_TRANSIT', history: [] };
+    store.dispatch(new LoadShipmentDetail(shipment.id));
+    http.expectOne('/api/shipments/shipment-102').flush(current);
+
+    const changes = { destinationCity: 'Ankara' };
+    const onError = jasmine.createSpy('detailsError');
+    store.dispatch(new UpdateShipmentDetails(shipment.id, changes)).subscribe({ error: onError });
+    store.dispatch(new UpdateShipmentDetails(shipment.id, changes));
+    store.dispatch(new UpdateShipmentStatus(shipment.id, 'DELIVERED'));
+    expect(store.selectSnapshot(ShipmentDetailState.detailSaveStatus)).toBe('saving');
+    expect(store.selectSnapshot(ShipmentDetailState.saveStatus)).toBe('idle');
+    http.expectNone('/api/shipments/shipment-102/status');
+    const request = http.expectOne({ method: 'PATCH', url: '/api/shipments/shipment-102' });
+    expect(request.request.body).toEqual({ destinationCity: 'Ankara' });
+    request.flush(null, { status: 503, statusText: 'Unavailable' });
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(store.selectSnapshot(ShipmentDetailState.detailSaveStatus)).toBe('error');
+    expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(current);
+
+    store.dispatch(new UpdateShipmentDetails(shipment.id, changes));
+    const updated = { ...current, destinationCity: 'Ankara' };
+    http.expectOne({ method: 'PATCH', url: '/api/shipments/shipment-102' }).flush(updated);
+    expect(store.selectSnapshot(ShipmentDetailState.detailSaveStatus)).toBe('success');
+    expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(updated);
+  });
+
+  it('does not show a detail save response for a previously opened shipment', () => {
+    store.dispatch(new LoadShipmentDetail(shipment.id));
+    http.expectOne('/api/shipments/shipment-102').flush(shipment);
+    store.dispatch(new UpdateShipmentDetails(shipment.id, { destinationCity: 'Ankara' }));
+    const save = http.expectOne({ method: 'PATCH', url: '/api/shipments/shipment-102' });
+
+    const other: Shipment = { ...shipment, id: 'shipment-101', trackingNumber: 'SHP-2101' };
+    store.dispatch(new LoadShipmentDetail(other.id));
+    http.expectOne('/api/shipments/shipment-101').flush(other);
+    save.flush({ ...shipment, destinationCity: 'Ankara' });
+
+    expect(store.selectSnapshot(ShipmentDetailState.detailSaveStatus)).toBe('idle');
+    expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(other);
   });
 
   it('reports a conflict without replacing the current shipment', () => {

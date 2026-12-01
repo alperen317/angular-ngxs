@@ -40,18 +40,6 @@ h1 {
   }
 }
 
-.shipment-create-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: 0.5rem 0.75rem;
-  margin-block-end: 0.5rem;
-}
-
-.shipment-create-error {
-  margin: 0 0 1rem;
-  color: var(--mat-sys-error);
-}
-
 .shipment-controls,
 .shipment-filters {
   display: flex;
@@ -95,6 +83,10 @@ h1 {
 
   li + li {
     border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  li > span {
+    overflow-wrap: anywhere;
   }
 }
 

@@ -1,18 +1,19 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginator, type PageEvent } from '@angular/material/paginator';
-import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
 import { Store } from '@ngxs/store';
-import { debounceTime, distinctUntilChanged, filter, finalize, map, shareReplay, switchMap } from 'rxjs';
+import { debounceTime, distinctUntilChanged, filter, map, shareReplay, switchMap } from 'rxjs';
 
+import { ShipmentInputForm } from '../components/shipment-input-form';
 import {
   DEFAULT_SHIPMENT_PAGE_SIZE,
   shipmentStatusLabels,
+  type CreateShipmentInput,
   type ShipmentStatus,
 } from '../shipment.model';
 import {
@@ -50,9 +51,9 @@ function readPositiveInteger(
     MatFormFieldModule,
     MatInputModule,
     MatPaginator,
-    MatSelectModule,
     ReactiveFormsModule,
     RouterLink,
+    ShipmentInputForm,
   ],
   templateUrl: './shipments-page.html',
   styleUrl: './shipments-page.scss',
@@ -75,17 +76,6 @@ export class ShipmentsPage {
   protected readonly filterStatuses = filterStatuses;
   protected readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly showCreateForm = signal(false);
-  protected readonly createForm = new FormGroup({
-    originWarehouseId: new FormControl('', { nonNullable: true, validators: Validators.required }),
-    destinationCity: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(80)],
-    }),
-    estimatedDeliveryAt: new FormControl('', {
-      nonNullable: true,
-      validators: Validators.required,
-    }),
-  });
 
   constructor() {
     const routeQuery = this.router.events.pipe(
@@ -154,35 +144,14 @@ export class ShipmentsPage {
   }
 
   protected closeCreateForm(): void {
-    this.createForm.reset();
     this.showCreateForm.set(false);
   }
 
-  protected createShipment(): void {
+  protected createShipment(input: CreateShipmentInput): void {
     if (this.creationState().status === 'saving') {
       return;
     }
-    this.createForm.markAllAsTouched();
-    if (this.createForm.invalid) {
-      return;
-    }
-
-    const { originWarehouseId, destinationCity, estimatedDeliveryAt } = this.createForm.getRawValue();
-    const estimatedDelivery = new Date(`${estimatedDeliveryAt}+03:00`);
-    if (!(estimatedDelivery.getTime() > Date.now())) {
-      this.createForm.controls.estimatedDeliveryAt.setErrors({ future: true });
-      return;
-    }
-
-    this.createForm.disable();
-    this.store.dispatch(new CreateShipment({
-      originWarehouseId,
-      destinationCity: destinationCity.trim(),
-      estimatedDeliveryAt: estimatedDelivery.toISOString(),
-    })).pipe(
-      takeUntilDestroyed(this.destroyRef),
-      finalize(() => this.createForm.enable()),
-    ).subscribe({
+    this.store.dispatch(new CreateShipment(input)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.closeCreateForm();
         this.loadShipments();

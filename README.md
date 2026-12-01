@@ -347,6 +347,14 @@ with its values ready for a retry.
 estimate must be in the future. The response contains the updated details
 and existing status history. An unknown shipment returns HTTP 404.
 
+## Step 35: Edit shipment details from Angular
+
+Open a shipment and select **Edit details**. The form pre-fills the saved
+values, displays the estimate in UTC+3, and sends only the changed fields.
+In Redux DevTools, inspect `UpdateShipmentDetails` and
+`shipmentDetail.detailSavesById`. A successful save refreshes the detail
+from the response. On failure the saved detail and the form draft are preserved.
+
 ## Verification
 
 ```sh

@@ -15,7 +15,9 @@ describe('Application store', () => {
         loadStatus: 'idle',
         creation: { status: 'idle' },
       },
-      shipmentDetail: { id: null, shipment: null, loadStatus: 'idle', savesById: {} },
+      shipmentDetail: {
+        id: null, shipment: null, loadStatus: 'idle', savesById: {}, detailSavesById: {},
+      },
     });
   });
 });

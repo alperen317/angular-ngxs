@@ -34,6 +34,7 @@ h1 {
   dd {
     margin: 0.5rem 0 0;
     font: var(--mat-sys-body-large);
+    overflow-wrap: anywhere;
   }
 }
 
@@ -45,6 +46,7 @@ h1 {
   color: var(--mat-sys-on-secondary-container);
 }
 
+.details-edit,
 .status-update,
 .status-history {
   margin-block-start: 1.75rem;

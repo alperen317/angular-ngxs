@@ -34,6 +34,8 @@ export type CreateShipmentInput = Pick<
   'originWarehouseId' | 'destinationCity' | 'estimatedDeliveryAt'
 >;
 
+export type UpdateShipmentDetailsInput = Partial<CreateShipmentInput>;
+
 export interface ShipmentsListResponse {
   readonly items: readonly Shipment[];
   readonly total: number;

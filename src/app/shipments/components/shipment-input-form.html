@@ -1,0 +1,31 @@
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <div class="shipment-fields">
+    <mat-form-field appearance="outline" floatLabel="always">
+      <mat-label>Origin warehouse</mat-label>
+      <mat-select formControlName="originWarehouseId" required>
+        <mat-option value="warehouse-1">Warehouse 1</mat-option>
+        <mat-option value="warehouse-2">Warehouse 2</mat-option>
+      </mat-select>
+      <mat-error>Select a warehouse.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline" floatLabel="always">
+      <mat-label>Destination city</mat-label>
+      <input matInput formControlName="destinationCity" maxlength="80" required />
+      <mat-error>Enter a destination city.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline" floatLabel="always">
+      <mat-label>Estimated delivery (UTC+3)</mat-label>
+      <input matInput type="datetime-local" formControlName="estimatedDeliveryAt" required />
+      <mat-error>Choose a future date and time.</mat-error>
+    </mat-form-field>
+  </div>
+  @if (errorMessage(); as message) {
+    <p class="shipment-error" role="alert">{{ message }}</p>
+  }
+  <div class="shipment-actions">
+    <button mat-flat-button type="submit" [disabled]="saving()">
+      {{ saving() ? 'Saving...' : submitLabel() }}
+    </button>
+    <button mat-button type="button" [disabled]="saving()" (click)="cancelled.emit()">Cancel</button>
+  </div>
+</form>
