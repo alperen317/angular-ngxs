@@ -42,6 +42,13 @@
       [formControl]="searchControl" />
   </mat-form-field>
 
+  <div class="archive-filters" role="group" aria-label="Shipment archive filter">
+    <button mat-stroked-button type="button" [attr.aria-pressed]="!archived()"
+      (click)="updateArchiveQuery(false)">Active</button>
+    <button mat-stroked-button type="button" [attr.aria-pressed]="archived()"
+      (click)="updateArchiveQuery(true)">Archived</button>
+  </div>
+
   <div class="shipment-filters" role="group" aria-label="Filter shipments by status">
     <button mat-stroked-button type="button"
       [attr.aria-pressed]="selectedStatus() === null" (click)="updateStatusQuery(null)">
@@ -76,7 +83,7 @@
     } @else if (loadStatus() === 'success' && (selectedStatus() !== null || searchControl.value.trim())) {
       <p>No shipments match your search or filters.</p>
     } @else if (loadStatus() !== 'loading' && loadStatus() !== 'error') {
-      <p>No shipments yet.</p>
+      <p>{{ archived() ? 'No archived shipments yet.' : 'No active shipments yet.' }}</p>
     }
   </section>
   @defer (when loadStatus() === 'success') {

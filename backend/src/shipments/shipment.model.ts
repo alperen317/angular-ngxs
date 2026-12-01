@@ -24,6 +24,7 @@ export interface ShipmentStatusEvent {
 }
 
 export interface ShipmentDetail extends Shipment {
+  readonly archivedAt: string | null;
   readonly history: readonly ShipmentStatusEvent[];
 }
 
@@ -42,6 +43,7 @@ export interface ShipmentsListResponse {
 }
 
 export interface ShipmentsListQuery {
+  readonly archived?: boolean;
   readonly status?: ShipmentStatus;
   readonly query?: string;
   readonly page: number;

@@ -8,13 +8,14 @@ import type { ShipmentDetail, ShipmentStatus } from '../shipment.model';
 import {
   LoadShipmentDetail,
   ResetShipmentDetailsEdit,
+  SetShipmentArchived,
   UpdateShipmentDetails,
   UpdateShipmentStatus,
 } from './shipment-detail.actions';
 
 type SaveStatus = 'idle' | 'saving' | 'refreshing' | 'success' | 'conflict' | 'refresh-error' | 'error';
 type SaveMap = Readonly<Partial<Record<string, SaveStatus>>>;
-type SaveMapKey = 'savesById' | 'detailSavesById';
+type SaveMapKey = 'savesById' | 'detailSavesById' | 'archiveSavesById';
 type PendingStatusMap = Readonly<Partial<Record<string, ShipmentStatus>>>;
 
 interface ShipmentDetailModel {
@@ -23,6 +24,7 @@ interface ShipmentDetailModel {
   readonly loadStatus: 'idle' | 'loading' | 'success' | 'not-found' | 'error';
   readonly savesById: SaveMap;
   readonly detailSavesById: SaveMap;
+  readonly archiveSavesById: SaveMap;
   readonly pendingStatusesById: PendingStatusMap;
 }
 
@@ -30,7 +32,7 @@ interface ShipmentDetailModel {
   name: 'shipmentDetail',
   defaults: {
     id: null, shipment: null, loadStatus: 'idle', savesById: {}, detailSavesById: {},
-    pendingStatusesById: {},
+    pendingStatusesById: {}, archiveSavesById: {},
   },
 })
 @Injectable()
@@ -57,20 +59,27 @@ export class ShipmentDetailState {
     return id === null ? 'idle' : (detailSavesById[id] ?? 'idle');
   }
 
+  @Selector()
+  static archiveSaveStatus({ id, archiveSavesById }: ShipmentDetailModel): SaveStatus {
+    return id === null ? 'idle' : (archiveSavesById[id] ?? 'idle');
+  }
+
   @Action(LoadShipmentDetail, { cancelUncompleted: true })
   load(
     ctx: StateContext<ShipmentDetailModel>,
     { id }: LoadShipmentDetail,
   ): Observable<ShipmentDetail> {
-    const { savesById, detailSavesById } = ctx.getState();
+    const { savesById, detailSavesById, archiveSavesById } = ctx.getState();
     const { [id]: saveStatus, ...otherSaves } = savesById;
     const { [id]: detailsStatus, ...otherDetailSaves } = detailSavesById;
+    const { [id]: archiveStatus, ...otherArchiveSaves } = archiveSavesById;
     ctx.patchState({
       id,
       shipment: null,
       loadStatus: 'loading',
       savesById: saveStatus === 'saving' || saveStatus === 'refreshing' ? savesById : otherSaves,
       detailSavesById: detailsStatus === 'saving' ? detailSavesById : otherDetailSaves,
+      archiveSavesById: archiveStatus === 'saving' ? archiveSavesById : otherArchiveSaves,
     });
 
     return this.service.getById(id).pipe(
@@ -87,6 +96,24 @@ export class ShipmentDetailState {
             ctx.patchState({ loadStatus });
           }
         },
+      }),
+    );
+  }
+
+  @Action(SetShipmentArchived)
+  saveArchive(
+    ctx: StateContext<ShipmentDetailModel>,
+    { id, archived }: SetShipmentArchived,
+  ): Observable<ShipmentDetail> | void {
+    if (this.isSaving(ctx.getState(), id)) {
+      return;
+    }
+
+    this.patchSave(ctx, 'archiveSavesById', id, 'saving');
+    return this.service.setArchived(id, archived).pipe(
+      tap({
+        next: (shipment) => this.patchSave(ctx, 'archiveSavesById', id, 'success', shipment),
+        error: () => this.patchSave(ctx, 'archiveSavesById', id, 'error'),
       }),
     );
   }
@@ -164,7 +191,7 @@ export class ShipmentDetailState {
 
   private isSaving(state: ShipmentDetailModel, id: string): boolean {
     return state.savesById[id] === 'saving' || state.savesById[id] === 'refreshing' ||
-      state.detailSavesById[id] === 'saving';
+      state.detailSavesById[id] === 'saving' || state.archiveSavesById[id] === 'saving';
   }
 
   private finishStatusSave(

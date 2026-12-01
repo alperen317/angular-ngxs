@@ -28,5 +28,6 @@ export class LoadShipments {
     public readonly query = '',
     public readonly page = 1,
     public readonly pageSize = DEFAULT_SHIPMENT_PAGE_SIZE,
+    public readonly archived = false,
   ) {}
 }

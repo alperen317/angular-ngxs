@@ -37,67 +37,89 @@
       </div>
     </dl>
 
-    <section class="details-edit" aria-labelledby="edit-details-heading">
-      <h2 id="edit-details-heading">Shipment details</h2>
-      @if (editingShipment(); as original) {
-        <app-shipment-input-form
-          submitLabel="Save details"
-          [initial]="original"
-          [saving]="detailSaveStatus() === 'saving'"
-          [errorMessage]="detailSaveStatus() === 'error' ? 'The shipment details could not be saved. Try again.' : null"
-          (submitted)="saveDetails($event)"
-          (cancelled)="closeEdit()"
-        />
-      } @else {
-        @if (detailSaveStatus() === 'success') {
-          <p role="status">Shipment details updated.</p>
+    @if (!shipment.archivedAt) {
+      <section class="details-edit" aria-labelledby="edit-details-heading">
+        <h2 id="edit-details-heading">Shipment details</h2>
+        @if (editingShipment(); as original) {
+          <app-shipment-input-form
+            submitLabel="Save details"
+            [initial]="original"
+            [saving]="detailSaveStatus() === 'saving'"
+            [errorMessage]="detailSaveStatus() === 'error' ? 'The shipment details could not be saved. Try again.' : null"
+            (submitted)="saveDetails($event)"
+            (cancelled)="closeEdit()"
+          />
+        } @else {
+          @if (detailSaveStatus() === 'success') {
+            <p role="status">Shipment details updated.</p>
+          }
+          <button mat-stroked-button type="button"
+            [disabled]="statusSavePending() || detailSaveStatus() === 'saving' || archiveSaveStatus() === 'saving'"
+            (click)="openEdit(shipment)">Edit details</button>
         }
-        <button mat-stroked-button type="button"
-          [disabled]="statusSavePending() || detailSaveStatus() === 'saving'"
-          (click)="openEdit(shipment)">Edit details</button>
-      }
-    </section>
+      </section>
 
-    <section class="status-update" aria-labelledby="update-status-heading">
-      <h2 id="update-status-heading">Update status</h2>
-      @if (saveStatus() === 'saving') {
-        <p role="status">Saving status...</p>
-      } @else if (saveStatus() === 'refreshing') {
-        <p role="status">The shipment changed on the server. Checking the latest status...</p>
-      } @else if (saveStatus() === 'success') {
-        <p role="status">Status updated.</p>
-      } @else if (saveStatus() === 'conflict') {
-        <p role="status">The shipment changed on the server. The latest status is shown.</p>
-      } @else if (saveStatus() === 'refresh-error') {
-        <p role="alert">The latest status could not be loaded. Reload the shipment before trying again.</p>
-        <button mat-stroked-button type="button" [disabled]="editingShipment() !== null"
-          (click)="load(shipment.id)">Reload shipment</button>
-      } @else if (saveStatus() === 'error') {
-        <p role="alert">The status could not be saved. Try again.</p>
-      }
+      <section class="status-update" aria-labelledby="update-status-heading">
+        <h2 id="update-status-heading">Update status</h2>
+        @if (saveStatus() === 'saving') {
+          <p role="status">Saving status...</p>
+        } @else if (saveStatus() === 'refreshing') {
+          <p role="status">The shipment changed on the server. Checking the latest status...</p>
+        } @else if (saveStatus() === 'success') {
+          <p role="status">Status updated.</p>
+        } @else if (saveStatus() === 'conflict') {
+          <p role="status">The shipment changed on the server. The latest status is shown.</p>
+        } @else if (saveStatus() === 'refresh-error') {
+          <p role="alert">The latest status could not be loaded. Reload the shipment before trying again.</p>
+          <button mat-stroked-button type="button" [disabled]="editingShipment() !== null || archiveSaveStatus() === 'saving'"
+            (click)="load(shipment.id)">Reload shipment</button>
+        } @else if (saveStatus() === 'error') {
+          <p role="alert">The status could not be saved. Try again.</p>
+        }
 
-      @if (nextStatuses().length) {
-        <form class="status-form" [formGroup]="statusForm" (ngSubmit)="save(shipment.id)">
-          <mat-form-field appearance="outline">
-            <mat-label>Next status</mat-label>
-            <mat-select formControlName="status">
-              @for (status of nextStatuses(); track status) {
-                <mat-option [value]="status">{{ statusLabels[status] }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-          <button
-            mat-flat-button
-            type="submit"
-            [disabled]="statusControl.value === null || statusSavePending() ||
-              saveStatus() === 'refresh-error' || editingShipment() !== null || detailSaveStatus() === 'saving'"
-          >
-            Save status
-          </button>
-        </form>
-      } @else {
-        <p>This shipment has reached its final status.</p>
+        @if (nextStatuses().length) {
+          <form class="status-form" [formGroup]="statusForm" (ngSubmit)="save(shipment.id)">
+            <mat-form-field appearance="outline">
+              <mat-label>Next status</mat-label>
+              <mat-select formControlName="status">
+                @for (status of nextStatuses(); track status) {
+                  <mat-option [value]="status">{{ statusLabels[status] }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <button
+              mat-flat-button
+              type="submit"
+              [disabled]="statusControl.value === null || statusSavePending() ||
+                saveStatus() === 'refresh-error' || editingShipment() !== null || detailSaveStatus() === 'saving' ||
+                archiveSaveStatus() === 'saving'"
+            >
+              Save status
+            </button>
+          </form>
+        } @else {
+          <p>This shipment has reached its final status.</p>
+        }
+      </section>
+    }
+
+    <section class="shipment-archive" aria-labelledby="shipment-archive-heading">
+      <h2 id="shipment-archive-heading">Archive</h2>
+      @if (archiveSaveStatus() === 'saving') {
+        <p role="status">{{ shipment.archivedAt ? 'Restoring shipment...' : 'Archiving shipment...' }}</p>
+      } @else if (archiveSaveStatus() === 'error') {
+        <p role="alert">The archive change could not be saved. Try again.</p>
+      } @else if (shipment.archivedAt) {
+        <p role="status">Shipment archived. Restore it to make changes.</p>
+      } @else if (archiveSaveStatus() === 'success') {
+        <p role="status">Shipment restored.</p>
       }
+      <button mat-stroked-button type="button"
+        [disabled]="editingShipment() !== null || statusSavePending() ||
+          detailSaveStatus() === 'saving' || archiveSaveStatus() === 'saving'"
+        (click)="setArchived(shipment.id, !shipment.archivedAt)">
+        {{ shipment.archivedAt ? 'Restore shipment' : 'Archive shipment' }}
+      </button>
     </section>
 
     <section class="status-history" aria-labelledby="status-history-heading">

@@ -4,7 +4,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideStore, Store } from '@ngxs/store';
 
 import type { Shipment, ShipmentDetail, ShipmentStatusEvent } from '../shipment.model';
-import { LoadShipmentDetail, UpdateShipmentDetails, UpdateShipmentStatus } from './shipment-detail.actions';
+import {
+  LoadShipmentDetail,
+  SetShipmentArchived,
+  UpdateShipmentDetails,
+  UpdateShipmentStatus,
+} from './shipment-detail.actions';
 import { ShipmentDetailState } from './shipment-detail.state';
 
 const shipment: Shipment = {
@@ -47,6 +52,7 @@ describe('ShipmentDetailState', () => {
       savesById: {},
       detailSavesById: {},
       pendingStatusesById: {},
+      archiveSavesById: {},
     });
 
     http.expectOne({ method: 'GET', url: '/api/shipments/shipment-102' }).flush(shipment);
@@ -57,6 +63,7 @@ describe('ShipmentDetailState', () => {
       savesById: {},
       detailSavesById: {},
       pendingStatusesById: {},
+      archiveSavesById: {},
     });
   });
 
@@ -124,6 +131,35 @@ describe('ShipmentDetailState', () => {
     expect(store.selectSnapshot(ShipmentDetailState.saveStatus)).toBe('success');
     expect(store.selectSnapshot(ShipmentDetailState.view).pendingStatusesById).toEqual({});
     expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(updated);
+  });
+
+  it('keeps the archive setting on error and updates it from the server on retry', () => {
+    const active: ShipmentDetail = { ...shipment, archivedAt: null, history: [] };
+    store.dispatch(new LoadShipmentDetail(shipment.id));
+    http.expectOne('/api/shipments/shipment-102').flush(active);
+    const archiveUrl = '/api/shipments/shipment-102/archive';
+
+    store.dispatch(new SetShipmentArchived(shipment.id, true)).subscribe({ error: () => {} });
+    store.dispatch(new SetShipmentArchived(shipment.id, true));
+    expect(store.selectSnapshot(ShipmentDetailState.archiveSaveStatus)).toBe('saving');
+    expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(active);
+    const request = http.expectOne({ method: 'PATCH', url: archiveUrl });
+    expect(request.request.body).toEqual({ archived: true });
+    request.flush(null, { status: 503, statusText: 'Unavailable' });
+    expect(store.selectSnapshot(ShipmentDetailState.archiveSaveStatus)).toBe('error');
+    expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(active);
+
+    store.dispatch(new SetShipmentArchived(shipment.id, true));
+    const archived = { ...active, archivedAt: '2026-12-01T15:00:00Z' };
+    http.expectOne(archiveUrl).flush(archived);
+    expect(store.selectSnapshot(ShipmentDetailState.archiveSaveStatus)).toBe('success');
+    expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(archived);
+
+    store.dispatch(new SetShipmentArchived(shipment.id, false));
+    const restore = http.expectOne({ method: 'PATCH', url: archiveUrl });
+    expect(restore.request.body).toEqual({ archived: false });
+    restore.flush(active);
+    expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(active);
   });
 
   it('retains the saved data on detail failure and accepts a retry for the same shipment', () => {

@@ -122,6 +122,21 @@ describe('LoadShipments', () => {
     expect(store.selectSnapshot(ShipmentsState.visibleItems)).toEqual([shipment]);
   });
 
+  it('clears previous rows and totals when loading the other archive scope', () => {
+    store.dispatch(new LoadShipments(null));
+    http.expectOne('/api/shipments').flush({ items: [shipment], total: 1 });
+
+    store.dispatch(new LoadShipments('DELIVERED', 'bursa', 1, 10, true));
+    expect(store.selectSnapshot(ShipmentsState.archived)).toBeTrue();
+    expect(store.selectSnapshot(ShipmentsState.items)).toEqual([]);
+    expect(store.selectSnapshot(ShipmentsState.total)).toBe(0);
+    const request = http.expectOne('/api/shipments?archived=true&status=DELIVERED&q=bursa');
+    const archived: Shipment = { ...shipment, status: 'DELIVERED' };
+    request.flush({ items: [archived], total: 1, page: 1, pageSize: 10 });
+    expect(store.selectSnapshot(ShipmentsState.items)).toEqual([archived]);
+    expect(store.selectSnapshot(ShipmentsState.total)).toBe(1);
+  });
+
   it('preserves the previous items when loading fails and allows a retry', () => {
     store.reset({
       ...store.snapshot(),

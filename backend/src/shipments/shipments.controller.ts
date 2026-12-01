@@ -100,6 +100,7 @@ export class ShipmentsController {
     @Query('pageSize', new DefaultValuePipe(10), ParseIntPipe) pageSize: number,
     @Query('status', new ParseEnumPipe(shipmentStatuses, { optional: true }))
     status?: ShipmentStatus,
+    @Query('archived') archived?: unknown,
   ): ShipmentsListResponse {
     if (query !== undefined && typeof query !== 'string') {
       throw new BadRequestException('The q parameter must be a single string.');
@@ -110,8 +111,11 @@ export class ShipmentsController {
     if (pageSize < 1 || pageSize > 50) {
       throw new BadRequestException('The pageSize parameter must be between 1 and 50.');
     }
+    if (archived !== undefined && archived !== 'true' && archived !== 'false') {
+      throw new BadRequestException('The archived parameter must be true or false.');
+    }
 
-    return this.shipments.list({ status, query, page, pageSize });
+    return this.shipments.list({ status, query, page, pageSize, archived: archived === 'true' });
   }
 
   @Get(':id')
@@ -130,6 +134,15 @@ export class ShipmentsController {
     @Body('status', new ParseEnumPipe(shipmentStatuses)) status: ShipmentStatus,
   ): ShipmentDetail {
     return this.shipments.updateStatus(id, status);
+  }
+
+  @Patch(':id/archive')
+  setArchived(@Param('id') id: string, @Body() body: unknown): ShipmentDetail {
+    const { archived } = readShipmentPayload(body);
+    if (typeof archived !== 'boolean') {
+      throw new BadRequestException('Provide an archived boolean.');
+    }
+    return this.shipments.setArchived(id, archived);
   }
 
   @Patch(':id')

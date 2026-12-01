@@ -26,6 +26,7 @@ export interface ShipmentStatusEvent {
 }
 
 export interface ShipmentDetail extends Shipment {
+  readonly archivedAt?: string | null;
   readonly history?: readonly ShipmentStatusEvent[];
 }
 

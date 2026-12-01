@@ -20,6 +20,7 @@ import {
 import {
   LoadShipmentDetail,
   ResetShipmentDetailsEdit,
+  SetShipmentArchived,
   UpdateShipmentDetails,
   UpdateShipmentStatus,
 } from '../state/shipment-detail.actions';
@@ -54,6 +55,7 @@ export class ShipmentDetailPage {
     this.saveStatus() === 'saving' || this.saveStatus() === 'refreshing',
   );
   protected readonly detailSaveStatus = this.store.selectSignal(ShipmentDetailState.detailSaveStatus);
+  protected readonly archiveSaveStatus = this.store.selectSignal(ShipmentDetailState.archiveSaveStatus);
   protected readonly editingShipment = signal<ShipmentDetail | null>(null);
   protected readonly statusLabels = shipmentStatusLabels;
   protected readonly statusControl = new FormControl<ShipmentStatus | null>(null);
@@ -102,7 +104,8 @@ export class ShipmentDetailPage {
 
   protected saveDetails(draft: CreateShipmentInput): void {
     const original = this.editingShipment();
-    if (!original || this.detailSaveStatus() === 'saving' || this.statusSavePending()) {
+    if (!original || this.detailSaveStatus() === 'saving' || this.statusSavePending() ||
+        this.archiveSaveStatus() === 'saving') {
       return;
     }
     const changes: UpdateShipmentDetailsInput = {
@@ -133,6 +136,17 @@ export class ShipmentDetailPage {
       });
   }
 
+  protected setArchived(id: string, archived: boolean): void {
+    if (this.editingShipment() || this.statusSavePending() || this.detailSaveStatus() === 'saving' ||
+        this.archiveSaveStatus() === 'saving') {
+      return;
+    }
+    this.store.dispatch(new SetShipmentArchived(id, archived)).subscribe({
+      // A failed request leaves the shipment and its previous archive setting in place.
+      error: () => {},
+    });
+  }
+
   protected save(id: string): void {
     const status = this.statusControl.value;
     if (
@@ -141,6 +155,7 @@ export class ShipmentDetailPage {
       this.saveStatus() === 'refresh-error' ||
       this.editingShipment() !== null ||
       this.detailSaveStatus() === 'saving' ||
+      this.archiveSaveStatus() === 'saving' ||
       !this.nextStatuses().includes(status)
     ) {
       return;

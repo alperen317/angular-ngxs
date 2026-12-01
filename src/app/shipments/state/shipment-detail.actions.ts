@@ -29,3 +29,9 @@ export class ResetShipmentDetailsEdit {
 
   constructor(public readonly id: string) {}
 }
+
+export class SetShipmentArchived {
+  static readonly type = '[Shipment Detail] Set Shipment Archived';
+
+  constructor(public readonly id: string, public readonly archived: boolean) {}
+}

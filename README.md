@@ -365,6 +365,19 @@ automatically. If that reload fails, use **Reload shipment** before retrying.
 In Redux DevTools, inspect `[Shipment Detail] Update Shipment Status` and
 compare `pendingStatusesById` with `shipment.status`.
 
+## Step 37: Archive and restore shipments
+
+The list defaults to **Active**. Choose **Archived** to open the same search,
+status filters, and pagination with `archived=true` in the URL. The API applies
+this scope before counting and paging.
+
+From detail, choose **Archive shipment** or **Restore shipment**. The
+`SetShipmentArchived` action sends `PATCH /api/shipments/:id/archive` with
+`{ "archived": true }` or `{ "archived": false }`. The detail stays available
+with its status and history. Restore an archived shipment to edit its details
+or update its status. Repeating the same archive request preserves its timestamp.
+SQLite upgrades existing databases in place.
+
 ## Verification
 
 ```sh

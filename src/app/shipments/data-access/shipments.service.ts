@@ -33,13 +33,21 @@ export class ShipmentsService {
     });
   }
 
+  setArchived(id: string, archived: boolean): Observable<ShipmentDetail> {
+    return this.http.patch<ShipmentDetail>(`/api/shipments/${encodeURIComponent(id)}/archive`, { archived });
+  }
+
   list(
     status: ShipmentStatus | null,
     query: string,
     page: number,
     pageSize: number,
+    archived: boolean,
   ): Observable<ShipmentsListResponse> {
     const params: Record<string, string> = {};
+    if (archived) {
+      params['archived'] = 'true';
+    }
     if (status !== null) {
       params['status'] = status;
     }

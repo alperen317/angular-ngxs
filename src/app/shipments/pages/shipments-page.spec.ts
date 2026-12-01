@@ -98,7 +98,8 @@ describe('ShipmentsPage', () => {
 
     await router.navigateByUrl('/?status=DELIVERED&source=demo');
     fixture.detectChanges();
-    expect(compiled.querySelector('[aria-pressed="true"]')?.textContent?.trim()).toBe('Delivered');
+    expect(compiled.querySelector('.shipment-filters [aria-pressed="true"]')?.textContent?.trim())
+      .toBe('Delivered');
     expect(compiled.querySelector('.shipments-list')?.textContent).toContain('Loading shipments');
 
     const inTransit: Shipment = {

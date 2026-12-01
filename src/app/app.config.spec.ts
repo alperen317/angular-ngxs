@@ -12,12 +12,14 @@ describe('Application store', () => {
         items: [],
         total: 0,
         selectedStatus: null,
+        archived: false,
         loadStatus: 'idle',
         creation: { status: 'idle' },
       },
       shipmentDetail: {
         id: null, shipment: null, loadStatus: 'idle', savesById: {}, detailSavesById: {},
         pendingStatusesById: {},
+        archiveSavesById: {},
       },
     });
   });

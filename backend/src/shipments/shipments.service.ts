@@ -27,12 +27,14 @@ const shipmentColumns = `
 `;
 
 const shipmentFilter = `
-  WHERE (@status IS NULL OR status = @status)
+  WHERE (archived_at IS NOT NULL) = @archived
+    AND (@status IS NULL OR status = @status)
     AND (@search = '' OR instr(lower(tracking_number), @search) > 0
       OR instr(lower_city(destination_city), @search) > 0)
 `;
 
 interface ShipmentFilter {
+  readonly archived: 0 | 1;
   readonly status: ShipmentStatus | null;
   readonly search: string;
 }
@@ -42,15 +44,17 @@ interface ShipmentPage extends ShipmentFilter {
   readonly offset: bigint;
 }
 
+type StoredShipment = Shipment & Pick<ShipmentDetail, 'archivedAt'>;
+
 @Injectable()
 export class ShipmentsService implements OnModuleDestroy {
   private readonly database = openShipmentDatabase();
-  private readonly saveShipment = this.database.prepare<Shipment>(insertShipment);
+  private readonly saveShipment = this.database.prepare<StoredShipment>(insertShipment);
   private readonly nextPosition = this.database.prepare<[], number>(
     'SELECT coalesce(max(position), 0) + 1 FROM shipments',
   ).pluck();
-  private readonly selectShipment = this.database.prepare<[string], Shipment>(
-    `SELECT ${shipmentColumns} FROM shipments WHERE id = ?`,
+  private readonly selectShipment = this.database.prepare<[string], StoredShipment>(
+    `SELECT ${shipmentColumns}, archived_at AS archivedAt FROM shipments WHERE id = ?`,
   );
   private readonly selectHistory = this.database.prepare<[string], ShipmentStatusEvent>(
     `SELECT id, from_status AS fromStatus, to_status AS toStatus, changed_at AS changedAt
@@ -65,6 +69,9 @@ export class ShipmentsService implements OnModuleDestroy {
   );
   private readonly setStatus = this.database.prepare<[ShipmentStatus, string]>(
     'UPDATE shipments SET status = ? WHERE id = ?',
+  );
+  private readonly saveArchiveDate = this.database.prepare<[string | null, string]>(
+    'UPDATE shipments SET archived_at = ? WHERE id = ?',
   );
   private readonly saveDetails = this.database.prepare<CreateShipmentInput & { id: string }>(
     `UPDATE shipments
@@ -87,11 +94,12 @@ export class ShipmentsService implements OnModuleDestroy {
 
   readonly create = this.database.transaction((input: CreateShipmentInput): ShipmentDetail => {
     const position = this.nextPosition.get() ?? 1;
-    const shipment: Shipment = {
+    const shipment: StoredShipment = {
       ...input,
       id: `shipment-${randomUUID()}`,
       trackingNumber: `SHP-${20_000 + position}`,
       status: shipmentStatuses.PREPARING,
+      archivedAt: null,
     };
     const event: ShipmentStatusEvent = {
       id: randomUUID(),
@@ -106,10 +114,7 @@ export class ShipmentsService implements OnModuleDestroy {
 
   readonly updateStatus = this.database.transaction(
     (id: string, status: ShipmentStatus): ShipmentDetail => {
-      const current = this.selectShipment.get(id);
-      if (!current) {
-        throw new NotFoundException('Shipment not found.');
-      }
+      const current = this.requireActiveShipment(id);
       const fromStatus = current.status;
       if (!allowedNextStatuses[fromStatus].includes(status)) {
         throw new ConflictException(`Cannot change shipment status from ${fromStatus} to ${status}.`);
@@ -129,10 +134,7 @@ export class ShipmentsService implements OnModuleDestroy {
 
   readonly updateDetails = this.database.transaction(
     (id: string, changes: UpdateShipmentDetailsInput): ShipmentDetail => {
-      const current = this.selectShipment.get(id);
-      if (!current) {
-        throw new NotFoundException('Shipment not found.');
-      }
+      const current = this.requireActiveShipment(id);
 
       const shipment = { ...current, ...changes };
       this.saveDetails.run(shipment);
@@ -140,9 +142,24 @@ export class ShipmentsService implements OnModuleDestroy {
     },
   ).immediate;
 
+  readonly setArchived = this.database.transaction(
+    (id: string, archived: boolean): ShipmentDetail => {
+      const current = this.requireShipment(id);
+      const archivedAt = archived ? (current.archivedAt ?? new Date().toISOString()) : null;
+      if (archivedAt !== current.archivedAt) {
+        this.saveArchiveDate.run(archivedAt, id);
+      }
+      return { ...current, archivedAt, history: this.selectHistory.all(id) };
+    },
+  ).immediate;
+
   readonly list = this.database.transaction(
-    ({ status, query, page, pageSize }: ShipmentsListQuery): ShipmentsListResponse => {
-      const filter = { status: status ?? null, search: query?.trim().toLowerCase() ?? '' };
+    ({ archived, status, query, page, pageSize }: ShipmentsListQuery): ShipmentsListResponse => {
+      const filter: ShipmentFilter = {
+        archived: archived ? 1 : 0,
+        status: status ?? null,
+        search: query?.trim().toLowerCase() ?? '',
+      };
       const offset = BigInt(page - 1) * BigInt(pageSize);
       return {
         items: this.selectShipments.all({ ...filter, limit: pageSize, offset }),
@@ -152,4 +169,20 @@ export class ShipmentsService implements OnModuleDestroy {
       };
     },
   );
+
+  private requireShipment(id: string): StoredShipment {
+    const shipment = this.selectShipment.get(id);
+    if (!shipment) {
+      throw new NotFoundException('Shipment not found.');
+    }
+    return shipment;
+  }
+
+  private requireActiveShipment(id: string): StoredShipment {
+    const shipment = this.requireShipment(id);
+    if (shipment.archivedAt !== null) {
+      throw new ConflictException('Restore the shipment before making changes.');
+    }
+    return shipment;
+  }
 }

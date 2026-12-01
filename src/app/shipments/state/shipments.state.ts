@@ -20,6 +20,7 @@ interface ShipmentsStateModel {
   readonly items: readonly Shipment[];
   readonly total: number;
   readonly selectedStatus: ShipmentStatus | null;
+  readonly archived: boolean;
   readonly loadStatus: LoadStatus;
   readonly creation: CreationState;
 }
@@ -30,6 +31,7 @@ interface ShipmentsStateModel {
     items: [],
     total: 0,
     selectedStatus: null,
+    archived: false,
     loadStatus: 'idle',
     creation: { status: 'idle' },
   },
@@ -51,6 +53,11 @@ export class ShipmentsState {
   @Selector()
   static selectedStatus(state: ShipmentsStateModel): ShipmentStatus | null {
     return state.selectedStatus;
+  }
+
+  @Selector()
+  static archived(state: ShipmentsStateModel): boolean {
+    return state.archived;
   }
 
   @Selector()
@@ -101,10 +108,15 @@ export class ShipmentsState {
   @Action(LoadShipments, { cancelUncompleted: true })
   loadShipments(
     ctx: StateContext<ShipmentsStateModel>,
-    { status, query, page, pageSize }: LoadShipments,
+    { status, query, page, pageSize, archived }: LoadShipments,
   ): Observable<ShipmentsListResponse> {
-    ctx.patchState({ loadStatus: 'loading' });
-    return this.service.list(status, query, page, pageSize).pipe(
+    const scopeChanged = ctx.getState().archived !== archived;
+    ctx.patchState({
+      archived,
+      loadStatus: 'loading',
+      ...(scopeChanged && { items: [], total: 0 }),
+    });
+    return this.service.list(status, query, page, pageSize, archived).pipe(
       tap({
         next: ({ items, total }) => ctx.patchState({ items, total, loadStatus: 'success' }),
         error: () => ctx.patchState({ loadStatus: 'error' }),

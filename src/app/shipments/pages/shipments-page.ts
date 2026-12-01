@@ -6,7 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginator, type PageEvent } from '@angular/material/paginator';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
-import { Store } from '@ngxs/store';
+import { Actions, Store, ofActionSuccessful } from '@ngxs/store';
 import { debounceTime, distinctUntilChanged, filter, map, shareReplay, switchMap } from 'rxjs';
 
 import { ShipmentInputForm } from '../components/shipment-input-form';
@@ -16,6 +16,7 @@ import {
   type CreateShipmentInput,
   type ShipmentStatus,
 } from '../shipment.model';
+import { SetShipmentArchived } from '../state/shipment-detail.actions';
 import {
   CreateShipment,
   LoadShipments,
@@ -67,6 +68,7 @@ export class ShipmentsPage {
 
   protected readonly visibleShipments = this.store.selectSignal(ShipmentsState.visibleItems);
   protected readonly selectedStatus = this.store.selectSignal(ShipmentsState.selectedStatus);
+  protected readonly archived = this.store.selectSignal(ShipmentsState.archived);
   protected readonly loadStatus = this.store.selectSignal(ShipmentsState.loadStatus);
   protected readonly total = this.store.selectSignal(ShipmentsState.total);
   protected readonly creationState = this.store.selectSignal(ShipmentsState.creation);
@@ -85,6 +87,7 @@ export class ShipmentsPage {
         const status = params.get('status');
         return {
           status: filterStatuses.find((option) => option === status) ?? null,
+          archived: params.get('archived') === 'true',
           query: params.get('q')?.trim() ?? '',
           page: readPositiveInteger(params.get('page'), 1),
           pageSize: readPositiveInteger(params.get('pageSize'), DEFAULT_SHIPMENT_PAGE_SIZE, 50),
@@ -98,19 +101,20 @@ export class ShipmentsPage {
         distinctUntilChanged(
           (previous, current) =>
             previous.status === current.status &&
+            previous.archived === current.archived &&
             previous.query === current.query &&
             previous.page === current.page &&
             previous.pageSize === current.pageSize,
         ),
         takeUntilDestroyed(),
       )
-      .subscribe(({ status, query, page, pageSize }) => {
+      .subscribe(({ archived, status, query, page, pageSize }) => {
         if (status !== this.selectedStatus()) {
           this.store.dispatch(new SetStatusFilter(status));
         }
 
         this.pagination.set({ page, pageSize });
-        this.loadShipments(status, query, { page, pageSize });
+        this.loadShipments(status, query, { page, pageSize }, archived);
       });
 
     routeQuery
@@ -136,6 +140,11 @@ export class ShipmentsPage {
           replaceUrl: true,
         });
       });
+
+    inject(Actions).pipe(
+      ofActionSuccessful(SetShipmentArchived),
+      takeUntilDestroyed(),
+    ).subscribe(() => this.loadShipments());
   }
 
   protected openCreateForm(): void {
@@ -170,6 +179,15 @@ export class ShipmentsPage {
     });
   }
 
+  protected updateArchiveQuery(archived: boolean): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { archived: archived ? 'true' : null, page: null },
+      queryParamsHandling: 'merge',
+      preserveFragment: true,
+    });
+  }
+
   protected onPageChange({ pageIndex, pageSize }: PageEvent): void {
     const page = pageSize === this.pagination().pageSize ? pageIndex + 1 : 1;
     this.updatePagination(page, pageSize);
@@ -192,12 +210,13 @@ export class ShipmentsPage {
     status = this.selectedStatus(),
     query = this.route.snapshot.queryParamMap.get('q')?.trim() ?? '',
     { page, pageSize } = this.pagination(),
+    archived = this.route.snapshot.queryParamMap.get('archived') === 'true',
   ): void {
-    this.store.dispatch(new LoadShipments(status, query, page, pageSize)).subscribe({
+    this.store.dispatch(new LoadShipments(status, query, page, pageSize, archived)).subscribe({
       next: () => {
         const total = this.total();
-        const lastPage = Math.ceil(total / pageSize);
-        if (total > 0 && page > lastPage) {
+        const lastPage = Math.max(1, Math.ceil(total / pageSize));
+        if (page > lastPage) {
           this.updatePagination(lastPage, pageSize, true);
         }
       },
