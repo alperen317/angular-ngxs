@@ -1,6 +1,21 @@
-import { BadRequestException, Controller, DefaultValuePipe, Get, ParseEnumPipe, ParseIntPipe, Query } from '@nestjs/common';
+import {
+  BadRequestException,
+  Controller,
+  DefaultValuePipe,
+  Get,
+  NotFoundException,
+  Param,
+  ParseEnumPipe,
+  ParseIntPipe,
+  Query,
+} from '@nestjs/common';
 
-import { shipmentStatuses, type ShipmentStatus, type ShipmentsListResponse } from './shipment.model';
+import {
+  shipmentStatuses,
+  type Shipment,
+  type ShipmentStatus,
+  type ShipmentsListResponse,
+} from './shipment.model';
 import { ShipmentsService } from './shipments.service';
 
 @Controller('shipments')
@@ -26,5 +41,15 @@ export class ShipmentsController {
     }
 
     return this.shipments.list({ status, query, page, pageSize });
+  }
+
+  @Get(':id')
+  detail(@Param('id') id: string): Shipment {
+    const shipment = this.shipments.findById(id);
+    if (!shipment) {
+      throw new NotFoundException('Shipment not found.');
+    }
+
+    return shipment;
   }
 }

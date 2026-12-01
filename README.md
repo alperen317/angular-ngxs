@@ -202,6 +202,15 @@ Search, status changes, and page-size changes go back to page 1. Opening a
 page beyond the last result redirects to the last available page if there
 are matching records.
 
+## Step 21: Expose shipment details
+
+`GET /api/shipments/:id` looks up a shipment by the `id` returned in the list.
+The response is a single shipment object. An unknown ID returns HTTP 404.
+
+```sh
+curl "http://127.0.0.1:3001/api/shipments/shipment-101"
+```
+
 ## Verification
 
 ```sh

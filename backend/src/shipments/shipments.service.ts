@@ -39,6 +39,10 @@ const sampleShipments: readonly Shipment[] = [
 
 @Injectable()
 export class ShipmentsService {
+  findById(id: string): Shipment | undefined {
+    return sampleShipments.find((shipment) => shipment.id === id);
+  }
+
   list({ status, query, page, pageSize }: ShipmentsListQuery): ShipmentsListResponse {
     const search = query?.trim().toLowerCase() ?? '';
     const matchingShipments = sampleShipments.filter(
