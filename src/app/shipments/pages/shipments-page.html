@@ -2,15 +2,12 @@
   <header class="shipments-header">
     <h1>Shipments</h1>
     <div class="shipment-controls">
-      <button mat-stroked-button type="button"
+      <button mat-flat-button type="button"
         [attr.aria-expanded]="showCreateForm()"
         [disabled]="showCreateForm() || creationState().status === 'saving'"
         (click)="openCreateForm()">
+        <span class="new-shipment-icon" aria-hidden="true">+</span>
         New shipment
-      </button>
-      <button mat-flat-button type="button"
-        [disabled]="loadStatus() === 'loading'" (click)="loadShipments()">
-        {{ loadStatus() === 'error' ? 'Retry loading' : 'Load shipments' }}
       </button>
     </div>
   </header>
@@ -36,97 +33,152 @@
     </p>
   }
 
-  <mat-form-field appearance="outline" class="shipment-search">
-    <mat-label>Search shipments</mat-label>
-    <input matInput type="search" placeholder="Tracking number or destination city"
-      [formControl]="searchControl" />
-  </mat-form-field>
+  <div class="shipment-workspace">
+    <div class="workspace-toolbar">
+      <div class="archive-filters" role="group" aria-label="Shipment archive filter">
+        <button mat-button type="button" [attr.aria-pressed]="!archived()"
+          (click)="updateArchiveQuery(false)">Active</button>
+        <button mat-button type="button" [attr.aria-pressed]="archived()"
+          (click)="updateArchiveQuery(true)">Archived</button>
+      </div>
 
-  <div class="archive-filters" role="group" aria-label="Shipment archive filter">
-    <button mat-stroked-button type="button" [attr.aria-pressed]="!archived()"
-      (click)="updateArchiveQuery(false)">Active</button>
-    <button mat-stroked-button type="button" [attr.aria-pressed]="archived()"
-      (click)="updateArchiveQuery(true)">Archived</button>
-  </div>
-
-  <div class="shipment-filters" role="group" aria-label="Filter shipments by status">
-    <button mat-stroked-button type="button"
-      [attr.aria-pressed]="selectedStatus() === null" (click)="updateStatusQuery(null)">
-      All
-    </button>
-    @for (status of filterStatuses; track status) {
-      <button mat-stroked-button type="button"
-        [attr.aria-pressed]="selectedStatus() === status" (click)="updateStatusQuery(status)">
-        {{ statusLabels[status] }}
-      </button>
-    }
-  </div>
-
-  <form class="delivery-filters" aria-label="Delivery filters"
-    [formGroup]="deliveryForm" (ngSubmit)="applyDeliveryFilters()">
-    <div class="delivery-filter-fields">
-      <mat-form-field appearance="outline" floatLabel="always">
-        <mat-label>Origin warehouse</mat-label>
-        <mat-select formControlName="warehouseId">
-          <mat-option value="">All warehouses</mat-option>
-          @for (warehouse of warehouses; track warehouse.id) {
-            <mat-option [value]="warehouse.id">{{ warehouse.label }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-      <mat-form-field appearance="outline" floatLabel="always">
-        <mat-label>Delivery from (UTC+3)</mat-label>
-        <input matInput type="date" formControlName="deliveryFrom" />
-      </mat-form-field>
-      <mat-form-field appearance="outline" floatLabel="always">
-        <mat-label>Delivery through (UTC+3)</mat-label>
-        <input matInput type="date" formControlName="deliveryTo" />
-      </mat-form-field>
+      <div class="search-and-filters">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="shipment-search">
+          <mat-label>Search shipments</mat-label>
+          <input matInput type="search" placeholder="Tracking number or city"
+            [formControl]="searchControl" />
+        </mat-form-field>
+        <button mat-stroked-button type="button" aria-controls="shipment-filter-panel"
+          [attr.aria-expanded]="showFilters()" (click)="toggleFilters()">Filters</button>
+      </div>
     </div>
-    @if (invalidDeliveryRange()) {
-      <p class="delivery-filter-error" role="alert">Enter valid delivery dates in chronological order.</p>
-    }
-    <div class="delivery-filter-actions">
-      <button mat-flat-button type="submit">Apply delivery filters</button>
-      <button mat-stroked-button type="button" [attr.aria-pressed]="!!deliveryFilters().overdue"
-        (click)="toggleOverdue()">Overdue only</button>
-      <button mat-button type="button" (click)="clearDeliveryFilters()">Clear delivery filters</button>
-    </div>
-  </form>
 
-  <section class="shipments-list" aria-label="Shipment list" aria-live="polite">
-    @if (loadStatus() === 'loading') {
-      <p>Loading shipments...</p>
-    } @else if (loadStatus() === 'error') {
-      <p>Shipments could not be loaded. Try again.</p>
-    }
-
-    @if (visibleShipments().length) {
-      <ul aria-label="Shipments">
-        @for (shipment of visibleShipments(); track shipment.id) {
-          <li>
-            <a class="shipment-link" [routerLink]="['/shipments', shipment.id]"
-              queryParamsHandling="preserve">{{ shipment.trackingNumber }}</a>
-            <span>{{ shipment.destinationCity }}</span>
-            <span class="shipment-status">{{ statusLabels[shipment.status] }}</span>
-          </li>
+    <section class="filter-panel" id="shipment-filter-panel" aria-label="Shipment filters" [hidden]="!showFilters()">
+      <div class="shipment-filters" role="group" aria-label="Filter shipments by status">
+        <button mat-stroked-button type="button"
+          [attr.aria-pressed]="selectedStatus() === null" (click)="updateStatusQuery(null)">
+          All statuses
+        </button>
+        @for (status of filterStatuses; track status) {
+          <button mat-stroked-button type="button"
+            [attr.aria-pressed]="selectedStatus() === status" (click)="updateStatusQuery(status)">
+            {{ statusLabels[status] }}
+          </button>
         }
-      </ul>
-    } @else if (loadStatus() === 'success' &&
-      (selectedStatus() !== null || searchControl.value.trim() || hasDeliveryFilters())) {
-      <p>No shipments match your search or filters.</p>
-    } @else if (loadStatus() !== 'loading' && loadStatus() !== 'error') {
-      <p>{{ archived() ? 'No archived shipments yet.' : 'No active shipments yet.' }}</p>
+      </div>
+
+      <form class="delivery-filters" aria-label="Delivery filters"
+        [formGroup]="deliveryForm" (ngSubmit)="applyDeliveryFilters()">
+        <div class="delivery-filter-fields">
+          <mat-form-field appearance="outline" floatLabel="always">
+            <mat-label>Origin warehouse</mat-label>
+            <mat-select formControlName="warehouseId">
+              <mat-option value="">All warehouses</mat-option>
+              @for (warehouse of warehouses; track warehouse.id) {
+                <mat-option [value]="warehouse.id">{{ warehouse.label }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" floatLabel="always">
+            <mat-label>Delivery from (UTC+3)</mat-label>
+            <input matInput type="date" formControlName="deliveryFrom" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" floatLabel="always">
+            <mat-label>Delivery through (UTC+3)</mat-label>
+            <input matInput type="date" formControlName="deliveryTo" />
+          </mat-form-field>
+        </div>
+        @if (invalidDeliveryRange()) {
+          <p class="delivery-filter-error" role="alert">Enter valid delivery dates in chronological order.</p>
+        }
+        <div class="delivery-filter-actions">
+          <button mat-flat-button type="submit">Apply delivery filters</button>
+          <button mat-stroked-button type="button" [attr.aria-pressed]="!!deliveryFilters().overdue"
+            (click)="toggleOverdue()">Overdue only</button>
+          <button mat-button type="button" (click)="clearDeliveryFilters()">Clear delivery filters</button>
+        </div>
+      </form>
+    </section>
+
+    @if (appliedFilters().length) {
+      <div class="applied-filters" role="group" aria-label="Applied filters">
+        @for (filter of appliedFilters(); track filter.key) {
+          <button type="button" class="filter-tag" [attr.aria-label]="'Remove ' + filter.label"
+            (click)="removeFilter(filter.key)">
+            <span>{{ filter.label }}</span>
+            <span aria-hidden="true">×</span>
+          </button>
+        }
+      </div>
     }
-  </section>
-  @defer (when loadStatus() === 'success') {
-    <mat-paginator
-      aria-label="Shipments pagination"
-      [length]="total()"
-      [pageIndex]="pagination().page - 1"
-      [pageSize]="pagination().pageSize"
-      [pageSizeOptions]="pageSizeOptions"
-      (page)="onPageChange($event)"
-    />
-  }
+
+    <section class="shipments-list" aria-label="Shipment list">
+      <div class="list-heading">
+        <p class="result-count" role="status">
+          @if (loadStatus() === 'loading') {
+            Loading shipments...
+          } @else {
+            {{ total() }} {{ total() === 1 ? 'shipment' : 'shipments' }}
+          }
+        </p>
+        <button mat-button type="button"
+          [disabled]="loadStatus() === 'loading'" (click)="loadShipments()">
+          {{ loadStatus() === 'error' ? 'Retry loading' : 'Refresh' }}
+        </button>
+      </div>
+
+      @if (loadStatus() === 'error') {
+        <p class="list-message" role="alert">Shipments could not be loaded. Try again.</p>
+      }
+
+      @if (visibleShipments().length) {
+        <table aria-label="Shipments">
+          <thead>
+            <tr>
+              <th scope="col">Tracking number</th>
+              <th scope="col">Destination</th>
+              <th scope="col" class="warehouse-column">Warehouse</th>
+              <th scope="col" class="delivery-column">Estimated delivery <span>(UTC+3)</span></th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (shipment of visibleShipments(); track shipment.id) {
+              <tr>
+                <th scope="row">
+                  <a class="shipment-link" [routerLink]="['/shipments', shipment.id]"
+                    queryParamsHandling="preserve">{{ shipment.trackingNumber }}</a>
+                </th>
+                <td>{{ shipment.destinationCity }}</td>
+                <td class="warehouse-column">{{ warehouseLabel(shipment.originWarehouseId) }}</td>
+                <td class="delivery-column">
+                  <time [attr.datetime]="shipment.estimatedDeliveryAt">
+                    {{ shipment.estimatedDeliveryAt | date: 'd MMM y, HH:mm' : '+0300' }}
+                  </time>
+                </td>
+                <td>
+                  <span class="shipment-status" [attr.data-status]="shipment.status">{{ statusLabels[shipment.status] }}</span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else if (loadStatus() === 'success' && appliedFilters().length) {
+        <p class="list-message" role="status">No shipments match your search or filters.</p>
+      } @else if (loadStatus() === 'success') {
+        <p class="list-message" role="status">{{ archived() ? 'No archived shipments yet.' : 'No active shipments yet.' }}</p>
+      }
+    </section>
+
+    @defer (when loadStatus() === 'success') {
+      <mat-paginator
+        aria-label="Shipments pagination"
+        [length]="total()"
+        [pageIndex]="pagination().page - 1"
+        [pageSize]="pagination().pageSize"
+        [pageSizeOptions]="pageSizeOptions"
+        (page)="onPageChange($event)"
+      />
+    }
+  </div>
 </main>

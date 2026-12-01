@@ -100,6 +100,8 @@ describe('ShipmentsPage', () => {
 
     await router.navigateByUrl('/?status=DELIVERED&source=demo');
     fixture.detectChanges();
+    compiled.querySelector<HTMLButtonElement>('[aria-controls="shipment-filter-panel"]')!.click();
+    fixture.detectChanges();
     expect(compiled.querySelector('.shipment-filters [aria-pressed="true"]')?.textContent?.trim())
       .toBe('Delivered');
     expect(compiled.querySelector('.shipments-list')?.textContent).toContain('Loading shipments');
@@ -164,6 +166,8 @@ describe('ShipmentsPage', () => {
     await router.navigateByUrl('/?archived=true&q=ankara&warehouseId=warehouse-1&deliveryFrom=2026-12-01&deliveryTo=2026-12-03&overdue=true&page=2&pageSize=2');
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
+    compiled.querySelector<HTMLButtonElement>('[aria-controls="shipment-filter-panel"]')!.click();
+    fixture.detectChanges();
     const from = compiled.querySelector<HTMLInputElement>('[formControlName="deliveryFrom"]')!;
     expect(from.value).toBe('2026-12-01');
     expect(compiled.querySelector('.delivery-filter-actions [aria-pressed]')?.getAttribute('aria-pressed'))

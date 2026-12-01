@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -15,6 +16,8 @@ import {
   DEFAULT_SHIPMENT_PAGE_SIZE,
   sameShipmentDeliveryFields,
   shipmentStatusLabels,
+  shipmentWarehouseLabel,
+  shipmentWarehouses,
   type CreateShipmentInput,
   type ShipmentDeliveryFilters,
   type ShipmentStatus,
@@ -35,10 +38,7 @@ const filterStatuses: readonly ShipmentStatus[] = [
   'DELIVERED',
 ];
 
-const warehouses = [
-  { id: 'warehouse-1', label: 'Warehouse 1' },
-  { id: 'warehouse-2', label: 'Warehouse 2' },
-] as const;
+type FilterKey = 'status' | 'warehouseId' | 'deliveryFrom' | 'deliveryTo' | 'overdue' | 'q';
 
 function readDeliveryDay(value: string | null): string | undefined {
   if (value && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -66,6 +66,7 @@ function readPositiveInteger(
 @Component({
   selector: 'app-shipments-page',
   imports: [
+    DatePipe,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
@@ -95,11 +96,23 @@ export class ShipmentsPage {
   protected readonly pageSizeOptions = [2, 10, 20, 50];
   protected readonly statusLabels = shipmentStatusLabels;
   protected readonly filterStatuses = filterStatuses;
-  protected readonly warehouses = warehouses;
+  protected readonly warehouses = shipmentWarehouses;
+  protected readonly warehouseLabel = shipmentWarehouseLabel;
   protected readonly deliveryFilters = this.store.selectSignal(ShipmentsState.deliveryFilters);
-  protected readonly hasDeliveryFilters = computed(() => {
+  protected readonly showFilters = signal(false);
+  private readonly appliedSearch = signal('');
+  protected readonly appliedFilters = computed(() => {
+    const status = this.selectedStatus();
+    const search = this.appliedSearch();
     const { warehouseId, deliveryFrom, deliveryTo, overdue } = this.deliveryFilters();
-    return !!(warehouseId || deliveryFrom || deliveryTo || overdue);
+    const filters: { key: FilterKey; label: string }[] = [];
+    if (search) filters.push({ key: 'q', label: `Search: ${search}` });
+    if (status) filters.push({ key: 'status', label: shipmentStatusLabels[status] });
+    if (warehouseId) filters.push({ key: 'warehouseId', label: shipmentWarehouseLabel(warehouseId) });
+    if (deliveryFrom) filters.push({ key: 'deliveryFrom', label: `From ${deliveryFrom}` });
+    if (deliveryTo) filters.push({ key: 'deliveryTo', label: `Through ${deliveryTo}` });
+    if (overdue) filters.push({ key: 'overdue', label: 'Overdue only' });
+    return filters;
   });
   protected readonly deliveryForm = new FormGroup({
     warehouseId: new FormControl('', { nonNullable: true }),
@@ -158,6 +171,7 @@ export class ShipmentsPage {
         map(({ query }) => query),
         distinctUntilChanged(),
         switchMap((query) => {
+          this.appliedSearch.set(query);
           this.searchControl.setValue(query, { emitEvent: false });
           return this.searchControl.valueChanges.pipe(
             map((value) => value.trim()),
@@ -186,7 +200,7 @@ export class ShipmentsPage {
   private readRouteQuery() {
     const params = this.route.snapshot.queryParamMap;
     const status = params.get('status');
-    const warehouseId = warehouses.find(({ id }) => id === params.get('warehouseId'))?.id;
+    const warehouseId = shipmentWarehouses.find(({ id }) => id === params.get('warehouseId'))?.id;
     const deliveryFrom = readDeliveryDay(params.get('deliveryFrom'));
     const deliveryTo = readDeliveryDay(params.get('deliveryTo'));
     const reversed = !!(deliveryFrom && deliveryTo && deliveryFrom > deliveryTo);
@@ -230,21 +244,19 @@ export class ShipmentsPage {
   }
 
   protected updateStatusQuery(status: ShipmentStatus | null): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { status, page: null },
-      queryParamsHandling: 'merge',
-      preserveFragment: true,
-    });
+    this.updateFilterQuery({ status });
   }
 
   protected updateArchiveQuery(archived: boolean): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { archived: archived ? 'true' : null, page: null },
-      queryParamsHandling: 'merge',
-      preserveFragment: true,
-    });
+    this.updateFilterQuery({ archived: archived ? 'true' : null });
+  }
+
+  protected toggleFilters(): void {
+    this.showFilters.update((open) => !open);
+  }
+
+  protected removeFilter(key: FilterKey): void {
+    this.updateFilterQuery({ [key]: null });
   }
 
   protected applyDeliveryFilters(): void {
@@ -258,7 +270,7 @@ export class ShipmentsPage {
     if (invalid) {
       return;
     }
-    this.updateDeliveryQuery({
+    this.updateFilterQuery({
       warehouseId: warehouseId || null,
       deliveryFrom: deliveryFrom || null,
       deliveryTo: deliveryTo || null,
@@ -266,16 +278,16 @@ export class ShipmentsPage {
   }
 
   protected toggleOverdue(): void {
-    this.updateDeliveryQuery({ overdue: this.deliveryFilters().overdue ? null : 'true' });
+    this.updateFilterQuery({ overdue: this.deliveryFilters().overdue ? null : 'true' });
   }
 
   protected clearDeliveryFilters(): void {
     this.deliveryForm.reset();
     this.invalidDeliveryRange.set(false);
-    this.updateDeliveryQuery({ warehouseId: null, deliveryFrom: null, deliveryTo: null, overdue: null });
+    this.updateFilterQuery({ warehouseId: null, deliveryFrom: null, deliveryTo: null, overdue: null });
   }
 
-  private updateDeliveryQuery(params: Record<string, string | null>): void {
+  private updateFilterQuery(params: Record<string, string | null>): void {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { ...params, page: null },

@@ -12,6 +12,7 @@ import { distinctUntilChanged, filter, map } from 'rxjs';
 import { ShipmentInputForm } from '../components/shipment-input-form';
 import {
   shipmentStatusLabels,
+  shipmentWarehouseLabel,
   type CreateShipmentInput,
   type ShipmentDetail,
   type ShipmentStatus,
@@ -68,6 +69,7 @@ export class ShipmentDetailPage {
   );
   protected readonly editingShipment = signal<ShipmentDetail | null>(null);
   protected readonly statusLabels = shipmentStatusLabels;
+  protected readonly warehouseLabel = shipmentWarehouseLabel;
   protected readonly statusControl = new FormControl<ShipmentStatus | null>(null);
   protected readonly statusForm = new FormGroup({ status: this.statusControl });
   private readonly shipment = computed(() => this.view().shipment);

@@ -2,6 +2,9 @@
 
 html {
   color-scheme: light;
+  --shipment-page-surface: #f3f6fb;
+  --shipment-surface-muted: #eef3f9;
+  --shipment-border: #dce4ef;
 
   @include mat.theme((
     color: mat.$azure-palette,
@@ -11,6 +14,46 @@ html {
 }
 
 body {
-  background: var(--mat-sys-surface);
+  margin: 0;
+  background: var(--shipment-page-surface);
   color: var(--mat-sys-on-surface);
+}
+
+main {
+  box-sizing: border-box;
+}
+
+.shipment-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.375rem;
+  background: #edf1f6;
+  color: #3c4b5e;
+  font: var(--mat-sys-label-medium);
+  white-space: nowrap;
+
+  &::before {
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 50%;
+    background: currentColor;
+    content: '';
+  }
+
+  &[data-status='IN_TRANSIT'] {
+    background: #e6efff;
+    color: #224a89;
+  }
+
+  &[data-status='DELAYED'] {
+    background: #fff0df;
+    color: #78400a;
+  }
+
+  &[data-status='DELIVERED'] {
+    background: #e2f3eb;
+    color: #225a46;
+  }
 }

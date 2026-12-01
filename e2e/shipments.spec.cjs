@@ -98,7 +98,35 @@ test('refreshes a stale tab and preserves its draft after a real conflict', asyn
   await other.getByRole('button', { name: 'Save details' }).click();
   await expect(other.getByText('Shipment details updated.')).toBeVisible();
   await expect(facts).toContainText('Adana');
-  await expect(facts).toContainText('warehouse-1');
+  await expect(facts).toContainText('Warehouse 1');
+});
+
+test('keeps mobile results visible and lets users remove an applied filter', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?status=DELAYED&warehouseId=warehouse-2&overdue=true');
+  const filters = page.getByRole('button', { name: 'Filters', exact: true });
+  const result = page.getByRole('link', { name: 'SHP-2104' });
+  await expect(filters).toHaveAttribute('aria-expanded', 'false');
+  await expect(result).toBeInViewport();
+  await expect(page.getByRole('columnheader', { name: 'Warehouse' })).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: 'Status' })).toBeVisible();
+
+  const applied = page.getByRole('group', { name: 'Applied filters' });
+  await applied.getByRole('button', { name: 'Remove Warehouse 2' }).click();
+  await expect(applied.getByRole('button', { name: 'Remove Warehouse 2' })).toHaveCount(0);
+  await expect(applied.getByRole('button', { name: 'Remove Delayed' })).toBeVisible();
+  await expect(page).toHaveURL(/status=DELAYED&overdue=true$/);
+  await expect(result).toBeVisible();
+
+  await filters.click();
+  await expect(page.getByRole('form', { name: 'Delivery filters' })).toBeVisible();
+  await expect(filters).toHaveAttribute('aria-expanded', 'true');
+  await filters.click();
+  await expect(result).toBeInViewport();
+
+  await page.setViewportSize({ width: 320, height: 760 });
+  await expect(result).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test('updates filtered totals when a shipment is archived and restored', async ({ page }) => {

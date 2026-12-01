@@ -1,8 +1,27 @@
 <main class="shipment-detail">
-  <a class="back-link" routerLink="/" queryParamsHandling="preserve">Back to shipments</a>
+  <a class="back-link" routerLink="/" queryParamsHandling="preserve">
+    <span aria-hidden="true">←</span> Back to shipments
+  </a>
 
   @let detail = view();
-  <h1>{{ detail.shipment?.trackingNumber ?? 'Shipment details' }}</h1>
+  <header class="detail-heading">
+    <div class="detail-title">
+      <h1>{{ detail.shipment?.trackingNumber ?? 'Shipment details' }}</h1>
+      @if (detail.shipment; as current) {
+        @let status = displayedStatus() ?? current.status;
+        <span class="shipment-status" [attr.data-status]="status">{{ statusLabels[status] }}</span>
+        @if (current.archivedAt) {
+          <span class="archived-badge">Archived</span>
+        }
+      }
+    </div>
+    @if (detail.shipment; as current) {
+      @if (!current.archivedAt && !editingShipment()) {
+        <button mat-stroked-button type="button" [disabled]="mutationPending()"
+          (click)="openEdit(current)">Edit details</button>
+      }
+    }
+  </header>
 
   @if (detail.loadStatus === 'loading') {
     <p role="status">Loading shipment details...</p>
@@ -14,108 +33,133 @@
       <button mat-flat-button type="button" (click)="load(id)">Retry loading</button>
     }
   } @else if (detail.shipment; as shipment) {
-    <dl class="shipment-facts">
-      <div>
-        <dt>Status</dt>
-        <dd><span class="shipment-status">{{ statusLabels[displayedStatus() ?? shipment.status] }}</span></dd>
-      </div>
-      <div>
-        <dt>Destination city</dt>
-        <dd>{{ shipment.destinationCity }}</dd>
-      </div>
-      <div>
-        <dt>Origin warehouse</dt>
-        <dd>{{ shipment.originWarehouseId }}</dd>
-      </div>
-      <div>
-        <dt>Estimated delivery (UTC+3)</dt>
-        <dd>
-          <time [attr.datetime]="shipment.estimatedDeliveryAt">
-            {{ shipment.estimatedDeliveryAt | date: 'medium' : '+0300' }}
-          </time>
-        </dd>
-      </div>
-    </dl>
+    <div class="detail-grid">
+      <div class="detail-main">
+        <section class="detail-card" aria-labelledby="shipment-overview-heading">
+          <h2 id="shipment-overview-heading">Overview</h2>
+          <dl class="shipment-facts">
+            <div>
+              <dt>Destination city</dt>
+              <dd>{{ shipment.destinationCity }}</dd>
+            </div>
+            <div>
+              <dt>Origin warehouse</dt>
+              <dd>{{ warehouseLabel(shipment.originWarehouseId) }}</dd>
+            </div>
+            <div>
+              <dt>Estimated delivery (UTC+3)</dt>
+              <dd>
+                <time [attr.datetime]="shipment.estimatedDeliveryAt">
+                  {{ shipment.estimatedDeliveryAt | date: 'd MMM y, HH:mm' : '+0300' }}
+                </time>
+              </dd>
+            </div>
+          </dl>
+        </section>
 
-    @if (!shipment.archivedAt || editingShipment()) {
-      <section class="details-edit" aria-labelledby="edit-details-heading">
-        <h2 id="edit-details-heading">Shipment details</h2>
+        @if (!editingShipment() && detailSaveStatus() === 'success') {
+          <p class="edit-feedback" role="status">Shipment details updated.</p>
+        }
+
         @if (editingShipment(); as original) {
-          @if (detailSaveStatus() === 'refreshing') {
-            <p role="status">The shipment changed on the server. Loading the latest details...</p>
-          } @else if (detailSaveStatus() === 'conflict') {
-            <p role="alert">The latest details are shown above. Review them before saving your draft again.</p>
-          } @else if (detailSaveStatus() === 'refresh-error') {
-            <p role="alert">The latest details could not be loaded. Reload the shipment before saving your draft.</p>
-            <button mat-stroked-button type="button" [disabled]="mutationPending()"
-              (click)="reloadAfterConflict(shipment.id, 'details')">Reload latest details</button>
+          <section class="detail-card details-edit" aria-labelledby="edit-details-heading">
+            <h2 id="edit-details-heading">Edit shipment</h2>
+            @if (detailSaveStatus() === 'refreshing') {
+              <p role="status">The shipment changed on the server. Loading the latest details...</p>
+            } @else if (detailSaveStatus() === 'conflict') {
+              <p role="alert">The latest details are shown above. Review them before saving your draft again.</p>
+            } @else if (detailSaveStatus() === 'refresh-error') {
+              <p role="alert">The latest details could not be loaded. Reload the shipment before saving your draft.</p>
+              <button mat-stroked-button type="button" [disabled]="mutationPending()"
+                (click)="reloadAfterConflict(shipment.id, 'details')">Reload latest details</button>
+            }
+            <app-shipment-input-form
+              submitLabel="Save details"
+              [initial]="original"
+              [saving]="detailSaveStatus() === 'saving'"
+              [submitDisabled]="!!shipment.archivedAt || mutationPending() || detailSaveStatus() === 'refresh-error'"
+              [errorMessage]="detailSaveStatus() === 'error' ? 'The shipment details could not be saved. Try again.' : null"
+              (submitted)="saveDetails($event)"
+              (cancelled)="closeEdit()"
+            />
+          </section>
+        }
+
+        @if (!shipment.archivedAt && (nextStatuses().length || saveStatus() !== 'idle')) {
+          <section class="detail-card status-update" aria-labelledby="update-status-heading">
+            <h2 id="update-status-heading">Update status</h2>
+            @if (saveStatus() === 'saving') {
+              <p role="status">Saving status...</p>
+            } @else if (saveStatus() === 'refreshing') {
+              <p role="status">The shipment changed on the server. Checking the latest status...</p>
+            } @else if (saveStatus() === 'success') {
+              <p role="status">Status updated.</p>
+            } @else if (saveStatus() === 'conflict') {
+              <p role="status">The shipment changed on the server. The latest status is shown.</p>
+            } @else if (saveStatus() === 'refresh-error') {
+              <p role="alert">The latest status could not be loaded. Reload the shipment before trying again.</p>
+              <button mat-stroked-button type="button" [disabled]="mutationPending()"
+                (click)="reloadAfterConflict(shipment.id, 'status')">Reload shipment</button>
+            } @else if (saveStatus() === 'error') {
+              <p role="alert">The status could not be saved. Try again.</p>
+            }
+
+            @if (nextStatuses().length) {
+              <form class="status-form" [formGroup]="statusForm" (ngSubmit)="save(shipment.id)">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Next status</mat-label>
+                  <mat-select formControlName="status">
+                    @for (status of nextStatuses(); track status) {
+                      <mat-option [value]="status">{{ statusLabels[status] }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+                <button
+                  mat-flat-button
+                  type="submit"
+                  [disabled]="statusControl.value === null || mutationPending() ||
+                    saveStatus() === 'refresh-error' || editingShipment() !== null"
+                >
+                  Save status
+                </button>
+              </form>
+            }
+          </section>
+        }
+      </div>
+
+      <section class="detail-card status-history" aria-labelledby="status-history-heading">
+        <h2 id="status-history-heading">Status history</h2>
+        @if (shipment.history; as history) {
+          @if (history.length) {
+            <p class="history-time-zone">Times shown in UTC+3.</p>
+            <ol class="history-timeline" role="list">
+              @for (event of history; track event.id) {
+                <li>
+                  <span>
+                    @if (event.fromStatus; as fromStatus) {
+                      From <strong>{{ statusLabels[fromStatus] }}</strong> to
+                      <strong>{{ statusLabels[event.toStatus] }}</strong>
+                    } @else {
+                      Created as <strong>{{ statusLabels[event.toStatus] }}</strong>
+                    }
+                  </span>
+                  <time [attr.datetime]="event.changedAt">
+                    {{ event.changedAt | date: 'd MMM y, HH:mm' : '+0300' }}
+                  </time>
+                </li>
+              }
+            </ol>
+          } @else {
+            <p>No status changes yet.</p>
           }
-          <app-shipment-input-form
-            submitLabel="Save details"
-            [initial]="original"
-            [saving]="detailSaveStatus() === 'saving'"
-            [submitDisabled]="!!shipment.archivedAt || mutationPending() || detailSaveStatus() === 'refresh-error'"
-            [errorMessage]="detailSaveStatus() === 'error' ? 'The shipment details could not be saved. Try again.' : null"
-            (submitted)="saveDetails($event)"
-            (cancelled)="closeEdit()"
-          />
         } @else {
-          @if (detailSaveStatus() === 'success') {
-            <p role="status">Shipment details updated.</p>
-          }
-          <button mat-stroked-button type="button"
-            [disabled]="mutationPending()"
-            (click)="openEdit(shipment)">Edit details</button>
+          <p>Status history is unavailable on this server.</p>
         }
       </section>
-    }
+    </div>
 
-    @if (!shipment.archivedAt) {
-      <section class="status-update" aria-labelledby="update-status-heading">
-        <h2 id="update-status-heading">Update status</h2>
-        @if (saveStatus() === 'saving') {
-          <p role="status">Saving status...</p>
-        } @else if (saveStatus() === 'refreshing') {
-          <p role="status">The shipment changed on the server. Checking the latest status...</p>
-        } @else if (saveStatus() === 'success') {
-          <p role="status">Status updated.</p>
-        } @else if (saveStatus() === 'conflict') {
-          <p role="status">The shipment changed on the server. The latest status is shown.</p>
-        } @else if (saveStatus() === 'refresh-error') {
-          <p role="alert">The latest status could not be loaded. Reload the shipment before trying again.</p>
-          <button mat-stroked-button type="button" [disabled]="mutationPending()"
-            (click)="reloadAfterConflict(shipment.id, 'status')">Reload shipment</button>
-        } @else if (saveStatus() === 'error') {
-          <p role="alert">The status could not be saved. Try again.</p>
-        }
-
-        @if (nextStatuses().length) {
-          <form class="status-form" [formGroup]="statusForm" (ngSubmit)="save(shipment.id)">
-            <mat-form-field appearance="outline">
-              <mat-label>Next status</mat-label>
-              <mat-select formControlName="status">
-                @for (status of nextStatuses(); track status) {
-                  <mat-option [value]="status">{{ statusLabels[status] }}</mat-option>
-                }
-              </mat-select>
-            </mat-form-field>
-            <button
-              mat-flat-button
-              type="submit"
-              [disabled]="statusControl.value === null || mutationPending() ||
-                saveStatus() === 'refresh-error' || editingShipment() !== null"
-            >
-              Save status
-            </button>
-          </form>
-        } @else {
-          <p>This shipment has reached its final status.</p>
-        }
-      </section>
-    }
-
-    <section class="shipment-archive" aria-labelledby="shipment-archive-heading">
-      <h2 id="shipment-archive-heading">Archive</h2>
+    <section class="shipment-archive" aria-label="Archive">
       @if (archiveSaveStatus() === 'saving') {
         <p role="status">{{ shipment.archivedAt ? 'Restoring shipment...' : 'Archiving shipment...' }}</p>
       } @else if (archiveSaveStatus() === 'refreshing') {
@@ -133,42 +177,12 @@
       } @else if (archiveSaveStatus() === 'success') {
         <p role="status">Shipment restored.</p>
       }
-      <button mat-stroked-button type="button"
+      <button mat-button type="button"
         [disabled]="(editingShipment() !== null && !shipment.archivedAt) || mutationPending() ||
           archiveSaveStatus() === 'refresh-error'"
         (click)="setArchived(shipment.id, !shipment.archivedAt)">
         {{ shipment.archivedAt ? 'Restore shipment' : 'Archive shipment' }}
       </button>
-    </section>
-
-    <section class="status-history" aria-labelledby="status-history-heading">
-      <h2 id="status-history-heading">Status history</h2>
-      @if (shipment.history; as history) {
-        @if (history.length) {
-          <p class="history-time-zone">Times shown in UTC+3.</p>
-          <ol class="history-timeline">
-            @for (event of history; track event.id) {
-              <li>
-                <span>
-                  @if (event.fromStatus; as fromStatus) {
-                    From <strong>{{ statusLabels[fromStatus] }}</strong> to
-                    <strong>{{ statusLabels[event.toStatus] }}</strong>
-                  } @else {
-                    Created as <strong>{{ statusLabels[event.toStatus] }}</strong>
-                  }
-                </span>
-                <time [attr.datetime]="event.changedAt">
-                  {{ event.changedAt | date: 'medium' : '+0300' }}
-                </time>
-              </li>
-            }
-          </ol>
-        } @else {
-          <p>No status changes yet.</p>
-        }
-      } @else {
-        <p>Status history is unavailable on this server.</p>
-      }
     </section>
   }
 </main>

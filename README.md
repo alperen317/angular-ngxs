@@ -411,10 +411,11 @@ SQLite upgrades existing databases in place.
 
 ## Step 38: Filter by warehouse, delivery dates, and overdue status
 
-Select an origin warehouse or an estimated delivery date range, then choose
+Open **Filters**, select an origin warehouse or an estimated delivery date range, then choose
 **Apply delivery filters**. **Overdue only** applies immediately and includes
 shipments past their estimated delivery time whose status is not `DELIVERED`.
 It can be combined with **In transit**, search, dates, or the archive scope.
+Applied filters appear above the results and can be removed individually.
 
 The URL stores `warehouseId`, `deliveryFrom`, `deliveryTo`, and `overdue=true`.
 Date bounds use inclusive calendar days in UTC+3. The API applies these
