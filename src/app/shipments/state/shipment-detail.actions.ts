@@ -48,5 +48,6 @@ export class ReloadShipmentAfterConflict {
   constructor(
     public readonly id: string,
     public readonly operation: 'status' | 'details' | 'archive',
+    public readonly source?: UpdateShipmentStatus | UpdateShipmentDetails | SetShipmentArchived,
   ) {}
 }

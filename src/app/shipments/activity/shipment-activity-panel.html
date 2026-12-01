@@ -58,8 +58,19 @@
             <span>{{ action.duration }} ms</span>
           }
         </div>
-        @if (action.error) {
+        @if (action.error && !conflictFlow()) {
           <p class="action-error">{{ action.error }}</p>
+        }
+
+        @if (conflictFlow(); as flow) {
+          <h4 id="conflict-flow-heading">Version conflict</h4>
+          <ol class="conflict-flow" aria-labelledby="conflict-flow-heading">
+            <li><button mat-stroked-button type="button" [attr.aria-pressed]="action.id === flow.save.id"
+              (click)="selectedId.set(flow.save.id)">Status save</button></li>
+            <li><span class="event-status" data-status="ERRORED">HTTP 409</span></li>
+            <li><button mat-stroked-button type="button" [attr.aria-pressed]="action.id === flow.reload.id"
+              (click)="selectedId.set(flow.reload.id)">Reload details · {{ flow.reload.status }}</button></li>
+          </ol>
         }
 
         <h4>Payload</h4>

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, isDevMode, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
@@ -8,6 +8,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { distinctUntilChanged, filter, map } from 'rxjs';
 
+import { ShipmentActivityPanel } from '../activity/shipment-activity-panel';
 import { ShipmentInputForm } from '../components/shipment-input-form';
 import { ShipmentDateTimePipe } from '../shipment-date';
 import {
@@ -39,7 +40,7 @@ const nextStatuses: Readonly<Record<ShipmentStatus, readonly ShipmentStatus[]>> 
   selector: 'app-shipment-detail-page',
   imports: [
     ShipmentDateTimePipe, MatButton, MatFormField, MatLabel, MatOption, MatSelect, ReactiveFormsModule,
-    RouterLink, ShipmentInputForm,
+    RouterLink, ShipmentInputForm, ShipmentActivityPanel,
   ],
   templateUrl: './shipment-detail-page.html',
   styleUrl: './shipment-detail-page.scss',
@@ -51,6 +52,8 @@ export class ShipmentDetailPage {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly view = this.store.selectSignal(ShipmentDetailState.view);
+  protected readonly activityEnabled = isDevMode();
+  protected readonly showActivity = signal(false);
   protected readonly displayedStatus = this.store.selectSignal(ShipmentDetailState.displayedStatus);
   protected readonly saveStatus = this.store.selectSignal(ShipmentDetailState.saveStatus);
   protected readonly statusSavePending = computed(() =>
@@ -73,7 +76,6 @@ export class ShipmentDetailPage {
   protected readonly statusControl = new FormControl<ShipmentStatus | null>(null);
   protected readonly statusForm = new FormGroup({ status: this.statusControl });
   private readonly shipment = computed(() => this.view().shipment);
-  private readonly shipmentStatus = computed(() => this.shipment()?.status);
   private readonly shipmentId = computed(() => this.view().id);
   protected readonly nextStatuses = computed(() => {
     const shipment = this.shipment();
@@ -81,10 +83,15 @@ export class ShipmentDetailPage {
   });
 
   constructor() {
+    let draftShipmentId: string | null = null;
     effect(() => {
-      this.shipmentId();
-      this.shipmentStatus();
-      this.statusControl.reset(null, { emitEvent: false });
+      const id = this.shipmentId();
+      const allowed = this.nextStatuses();
+      const draft = this.statusControl.value;
+      if (id !== draftShipmentId || (draft !== null && !allowed.includes(draft))) {
+        this.statusControl.reset(null, { emitEvent: false });
+      }
+      draftShipmentId = id;
     });
 
     this.route.paramMap.pipe(

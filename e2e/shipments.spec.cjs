@@ -107,6 +107,30 @@ test('refreshes a stale tab and preserves its draft after a real conflict', asyn
   await expect(facts).toContainText('Warehouse 1');
 });
 
+test('keeps a valid status draft after a second tab changes the shipment', async ({ page, context }) => {
+  const stale = await context.newPage();
+  const detail = '/shipments/shipment-101';
+  await Promise.all([page.goto(detail), stale.goto(detail)]);
+  await expect(stale.getByRole('button', { name: 'NGXS Activity' })).toHaveCount(0);
+  const draft = stale.getByRole('combobox', { name: 'Next status' });
+  await chooseOption(stale, draft, 'Delivered');
+  await chooseOption(page, page.getByRole('combobox', { name: 'Next status' }), 'Delayed');
+  await page.getByRole('button', { name: 'Save status' }).click();
+  await expect(page.locator('.shipment-status')).toHaveText('Delayed');
+  await expect(page.getByText('Status updated.', { exact: true })).toBeVisible();
+
+  const rejected = stale.waitForResponse((response) =>
+    response.url().endsWith(`/api${detail}/status`) && response.request().method() === 'PATCH');
+  const save = stale.getByRole('button', { name: 'Save status' });
+  await save.click();
+  expect((await rejected).status()).toBe(409);
+  await expect(stale.getByText('The shipment changed on the server. The latest status is shown.')).toBeVisible();
+  await expect(stale.locator('.shipment-status')).toHaveText('Delayed');
+  await expect(draft).toContainText('Delivered');
+  await save.click();
+  await expect(stale.getByText('From Delayed to Delivered', { exact: true })).toBeVisible();
+});
+
 test('keeps mobile results visible and lets users remove an applied filter', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?status=DELAYED&warehouseId=warehouse-2&overdue=true');

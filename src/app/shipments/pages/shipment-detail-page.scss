@@ -21,6 +21,7 @@
 
 .detail-heading,
 .detail-title,
+.detail-actions,
 .shipment-archive {
   display: flex;
   flex-wrap: wrap;
@@ -35,6 +36,13 @@
 
 .detail-heading {
   margin-block: 1rem 1.25rem;
+}
+
+.detail-activity {
+  overflow: hidden;
+  margin-block-end: 1rem;
+  border: 1px solid var(--shipment-border);
+  border-radius: 1rem;
 }
 
 h1 {

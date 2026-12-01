@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { ActionStatus, Store, provideStore } from '@ngxs/store';
 
+import { LoadShipmentDetail, UpdateShipmentStatus } from '../state/shipment-detail.actions';
 import { ShipmentDetailState } from '../state/shipment-detail.state';
 import { LoadShipments } from '../state/shipments.actions';
 import { ShipmentsState } from '../state/shipments.state';
@@ -62,5 +63,33 @@ describe(ShipmentActivity.name, () => {
     expect(failure.status).toBe(ActionStatus.Errored);
     expect(failure.error).toBe('HTTP 503');
     expect(failure.after?.['loadStatus']).toBe('error');
+  });
+
+  it('links the automatic detail reload to the exact rejected status save', () => {
+    const id = 'shipment-101';
+    const detail = { id, status: 'IN_TRANSIT', version: 1 };
+    const path = `/api/shipments/${id}`;
+    store.dispatch(new LoadShipmentDetail(id));
+    http.expectOne({ method: 'GET', url: path }).flush(detail);
+
+    const saveRejected = jasmine.createSpy('saveRejected');
+    store.dispatch(new UpdateShipmentStatus(id, 'DELIVERED', 1)).subscribe({ error: saveRejected });
+    http.expectOne({ method: 'PATCH', url: `${path}/status` })
+      .flush(null, { status: 409, statusText: 'Conflict' });
+
+    const [pendingReload, pendingSave] = activity.entries();
+    expect(pendingReload.causedBy).toBe(pendingSave.id);
+    expect(pendingReload.status).toBe(ActionStatus.Dispatched);
+    expect(pendingReload.payload).toEqual({ id, operation: 'status', trigger: 'HTTP 409' });
+    expect(saveRejected).not.toHaveBeenCalled();
+    http.expectOne({ method: 'GET', url: path }).flush({ ...detail, version: 2 });
+
+    const [reload, save] = activity.entries();
+    expect(reload.status).toBe(ActionStatus.Successful);
+    expect(reload.before['version']).toBe(1);
+    expect(reload.after?.['version']).toBe(2);
+    expect(save.status).toBe(ActionStatus.Errored);
+    expect(save.error).toBe('HTTP 409');
+    expect(saveRejected).toHaveBeenCalled();
   });
 });

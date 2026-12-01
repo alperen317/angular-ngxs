@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Action, Selector, State, type StateContext } from '@ngxs/store';
-import { catchError, concatWith, EMPTY, type Observable, tap, throwError } from 'rxjs';
+import { catchError, concatWith, EMPTY, ignoreElements, type Observable, tap, throwError } from 'rxjs';
 
 import { ShipmentsService } from '../data-access/shipments.service';
 import type { ShipmentDetail, ShipmentStatus } from '../shipment.model';
@@ -112,11 +112,14 @@ export class ShipmentDetailState {
   @Action(ReloadShipmentAfterConflict)
   reloadAfterConflict(
     ctx: StateContext<ShipmentDetailModel>,
-    { id, operation }: ReloadShipmentAfterConflict,
+    { id, operation, source }: ReloadShipmentAfterConflict,
   ): Observable<ShipmentDetail> | void {
     const state = ctx.getState();
     const key = saveMapKeys[operation];
-    if (state.id === id && state[key][id] === 'refresh-error' && !this.isSaving(state, id)) {
+    const canRefresh = source
+      ? state[key][id] === 'saving'
+      : state[key][id] === 'refresh-error' && !this.isSaving(state, id);
+    if (state.id === id && canRefresh) {
       return this.refreshConflict(ctx, key, id);
     }
   }
@@ -124,15 +127,16 @@ export class ShipmentDetailState {
   @Action(SetShipmentArchived)
   saveArchive(
     ctx: StateContext<ShipmentDetailModel>,
-    { id, archived, version }: SetShipmentArchived,
+    action: SetShipmentArchived,
   ): Observable<ShipmentDetail> | void {
+    const { id, archived, version } = action;
     const state = ctx.getState();
     if (this.isSaving(state, id) || state.archiveSavesById[id] === 'refresh-error') {
       return;
     }
 
     this.patchSave(ctx, 'archiveSavesById', id, 'saving');
-    return this.trackSave(ctx, 'archiveSavesById', id, this.service.setArchived(id, archived, version));
+    return this.trackSave(ctx, 'archive', action, this.service.setArchived(id, archived, version));
   }
 
   @Action(ResetShipmentDetailsEdit)
@@ -147,22 +151,24 @@ export class ShipmentDetailState {
   @Action(UpdateShipmentDetails)
   saveDetails(
     ctx: StateContext<ShipmentDetailModel>,
-    { id, changes, version }: UpdateShipmentDetails,
+    action: UpdateShipmentDetails,
   ): Observable<ShipmentDetail> | void {
+    const { id, changes, version } = action;
     const state = ctx.getState();
     if (this.isSaving(state, id) || state.detailSavesById[id] === 'refresh-error') {
       return;
     }
 
     this.patchSave(ctx, 'detailSavesById', id, 'saving');
-    return this.trackSave(ctx, 'detailSavesById', id, this.service.updateDetails(id, changes, version));
+    return this.trackSave(ctx, 'details', action, this.service.updateDetails(id, changes, version));
   }
 
   @Action(UpdateShipmentStatus)
   save(
     ctx: StateContext<ShipmentDetailModel>,
-    { id, status, version }: UpdateShipmentStatus,
+    action: UpdateShipmentStatus,
   ): Observable<ShipmentDetail> | void {
+    const { id, status, version } = action;
     const state = ctx.getState();
     if (this.isSaving(state, id) || state.savesById[id] === 'refresh-error') {
       return;
@@ -172,15 +178,17 @@ export class ShipmentDetailState {
       ...state.pendingStatusesById,
       [id]: status,
     });
-    return this.trackSave(ctx, 'savesById', id, this.service.updateStatus(id, status, version));
+    return this.trackSave(ctx, 'status', action, this.service.updateStatus(id, status, version));
   }
 
   private trackSave(
     ctx: StateContext<ShipmentDetailModel>,
-    key: SaveMapKey,
-    id: string,
+    operation: ReloadShipmentAfterConflict['operation'],
+    source: NonNullable<ReloadShipmentAfterConflict['source']>,
     request: Observable<ShipmentDetail>,
   ): Observable<ShipmentDetail> {
+    const { id } = source;
+    const key = saveMapKeys[operation];
     return request.pipe(
       tap((shipment) => this.finishSave(ctx, key, id, 'success', shipment)),
       catchError((error: unknown) => {
@@ -193,7 +201,8 @@ export class ShipmentDetailState {
           return throwError(() => error);
         }
 
-        return this.refreshConflict(ctx, key, id).pipe(
+        return ctx.dispatch(new ReloadShipmentAfterConflict(id, operation, source)).pipe(
+          ignoreElements(),
           catchError(() => EMPTY),
           concatWith(throwError(() => error)),
         );

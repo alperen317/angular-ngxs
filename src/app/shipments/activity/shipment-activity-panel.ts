@@ -19,6 +19,18 @@ export class ShipmentActivityPanel {
   protected readonly selected = computed(() =>
     this.entries().find(({ id }) => id === this.selectedId()) ?? this.entries()[0],
   );
+  protected readonly conflictFlow = computed(() => {
+    const action = this.selected();
+    if (!action) {
+      return null;
+    }
+    const entries = this.entries();
+    const reload = action.causedBy === null
+      ? entries.find((entry) => entry.causedBy === action.id)
+      : action;
+    const save = reload && entries.find((entry) => entry.id === reload.causedBy);
+    return save && reload ? { save, reload } : null;
+  });
   protected readonly changes = computed(() => {
     const entry = this.selected();
     if (!entry || (!entry.during && !entry.after)) {

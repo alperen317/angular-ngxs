@@ -15,13 +15,29 @@
         }
       }
     </div>
-    @if (detail.shipment; as current) {
-      @if (!current.archivedAt && !editingShipment()) {
-        <button mat-stroked-button type="button" [disabled]="mutationPending()"
-          (click)="openEdit(current)">Edit details</button>
+    <div class="detail-actions">
+      @if (activityEnabled) {
+        <button mat-button type="button" aria-controls="shipment-detail-activity"
+          [attr.aria-expanded]="showActivity()" (click)="showActivity.set(!showActivity())">
+          NGXS Activity
+        </button>
       }
-    }
+      @if (detail.shipment; as current) {
+        @if (!current.archivedAt && !editingShipment()) {
+          <button mat-stroked-button type="button" [disabled]="mutationPending()"
+            (click)="openEdit(current)">Edit details</button>
+        }
+      }
+    </div>
   </header>
+
+  @if (activityEnabled) {
+    <div class="detail-activity" id="shipment-detail-activity" [hidden]="!showActivity()">
+      @defer (when showActivity()) {
+        <app-shipment-activity-panel />
+      }
+    </div>
+  }
 
   @if (detail.loadStatus === 'loading') {
     <p role="status">Loading shipment details...</p>
