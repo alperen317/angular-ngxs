@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideStore, Store } from '@ngxs/store';
 
-import type { Shipment } from '../shipment.model';
+import type { Shipment, ShipmentDetail, ShipmentStatusEvent } from '../shipment.model';
 import { LoadShipmentDetail, UpdateShipmentStatus } from './shipment-detail.actions';
 import { ShipmentDetailState } from './shipment-detail.state';
 
@@ -72,10 +72,21 @@ describe('ShipmentDetailState', () => {
     expect(onError).toHaveBeenCalledTimes(2);
   });
 
-  it('tracks saving and applies the returned shipment only once', () => {
-    const inTransit: Shipment = { ...shipment, status: 'IN_TRANSIT' };
+  it('applies the returned status and history after a single save', () => {
+    const existingEvent: ShipmentStatusEvent = {
+      id: 'event-1',
+      fromStatus: 'PREPARING',
+      toStatus: 'IN_TRANSIT',
+      changedAt: '2026-12-01T10:00:00Z',
+    };
+    const inTransit: ShipmentDetail = {
+      ...shipment,
+      status: 'IN_TRANSIT',
+      history: [existingEvent],
+    };
     store.dispatch(new LoadShipmentDetail(shipment.id));
     http.expectOne('/api/shipments/shipment-102').flush(inTransit);
+    expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(inTransit);
 
     store.dispatch(new UpdateShipmentStatus(shipment.id, 'DELIVERED'));
     store.dispatch(new UpdateShipmentStatus(shipment.id, 'DELIVERED'));
@@ -84,10 +95,22 @@ describe('ShipmentDetailState', () => {
 
     const request = http.expectOne({ method: 'PATCH', url: '/api/shipments/shipment-102/status' });
     expect(request.request.body).toEqual({ status: 'DELIVERED' });
-    request.flush(shipment);
+    const updated: ShipmentDetail = {
+      ...shipment,
+      history: [
+        existingEvent,
+        {
+          id: 'event-2',
+          fromStatus: 'IN_TRANSIT',
+          toStatus: 'DELIVERED',
+          changedAt: '2026-12-01T11:00:00Z',
+        },
+      ],
+    };
+    request.flush(updated);
 
     expect(store.selectSnapshot(ShipmentDetailState.saveStatus)).toBe('success');
-    expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(shipment);
+    expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(updated);
   });
 
   it('reports a conflict without replacing the current shipment', () => {

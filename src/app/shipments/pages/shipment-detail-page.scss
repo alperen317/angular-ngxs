@@ -45,12 +45,34 @@ h1 {
   color: var(--mat-sys-on-secondary-container);
 }
 
-.status-update {
+.status-update,
+.status-history {
   margin-block-start: 1.75rem;
 
   h2 {
     margin: 0 0 0.75rem;
     font: var(--mat-sys-title-large);
+  }
+}
+
+.history-time-zone {
+  margin: 0 0 0.75rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.history-timeline {
+  margin: 0;
+  padding-inline-start: 1.5rem;
+
+  li {
+    padding: 0.75rem 0;
+    border-block-end: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  time {
+    display: block;
+    margin-block-start: 0.25rem;
+    color: var(--mat-sys-on-surface-variant);
   }
 }
 

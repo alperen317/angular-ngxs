@@ -70,5 +70,31 @@
         <p>This shipment has reached its final status.</p>
       }
     </section>
+
+    <section class="status-history" aria-labelledby="status-history-heading">
+      <h2 id="status-history-heading">Status history</h2>
+      @if (shipment.history; as history) {
+        @if (history.length) {
+          <p class="history-time-zone">Times shown in UTC+3.</p>
+          <ol class="history-timeline">
+            @for (event of history; track event.id) {
+              <li>
+                <span>
+                  From <strong>{{ statusLabels[event.fromStatus] }}</strong> to
+                  <strong>{{ statusLabels[event.toStatus] }}</strong>
+                </span>
+                <time [attr.datetime]="event.changedAt">
+                  {{ event.changedAt | date: 'medium' : '+0300' }}
+                </time>
+              </li>
+            }
+          </ol>
+        } @else {
+          <p>No status changes yet.</p>
+        }
+      } @else {
+        <p>Status history is unavailable on this server.</p>
+      }
+    </section>
   }
 </main>

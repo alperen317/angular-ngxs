@@ -4,14 +4,14 @@ import { Action, Selector, State, type StateContext } from '@ngxs/store';
 import { type Observable, tap } from 'rxjs';
 
 import { ShipmentsService } from '../data-access/shipments.service';
-import type { Shipment } from '../shipment.model';
+import type { ShipmentDetail } from '../shipment.model';
 import { LoadShipmentDetail, UpdateShipmentStatus } from './shipment-detail.actions';
 
 type SaveStatus = 'idle' | 'saving' | 'success' | 'conflict' | 'error';
 
 interface ShipmentDetailModel {
   readonly id: string | null;
-  readonly shipment: Shipment | null;
+  readonly shipment: ShipmentDetail | null;
   readonly loadStatus: 'idle' | 'loading' | 'success' | 'not-found' | 'error';
   readonly savesById: Readonly<Partial<Record<string, SaveStatus>>>;
 }
@@ -38,7 +38,7 @@ export class ShipmentDetailState {
   load(
     ctx: StateContext<ShipmentDetailModel>,
     { id }: LoadShipmentDetail,
-  ): Observable<Shipment> {
+  ): Observable<ShipmentDetail> {
     const { savesById } = ctx.getState();
     const { [id]: saveStatus, ...otherSaves } = savesById;
     ctx.patchState({
@@ -70,7 +70,7 @@ export class ShipmentDetailState {
   save(
     ctx: StateContext<ShipmentDetailModel>,
     { id, status }: UpdateShipmentStatus,
-  ): Observable<Shipment> | void {
+  ): Observable<ShipmentDetail> | void {
     if (ctx.getState().savesById[id] === 'saving') {
       return;
     }
@@ -92,7 +92,7 @@ export class ShipmentDetailState {
     ctx: StateContext<ShipmentDetailModel>,
     id: string,
     status: SaveStatus,
-    shipment?: Shipment,
+    shipment?: ShipmentDetail,
   ): void {
     const state = ctx.getState();
     const savesById = { ...state.savesById, [id]: status };

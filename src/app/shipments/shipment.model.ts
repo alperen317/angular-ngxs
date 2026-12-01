@@ -18,6 +18,17 @@ export interface Shipment {
   readonly status: ShipmentStatus;
 }
 
+export interface ShipmentStatusEvent {
+  readonly id: string;
+  readonly fromStatus: ShipmentStatus;
+  readonly toStatus: ShipmentStatus;
+  readonly changedAt: string;
+}
+
+export interface ShipmentDetail extends Shipment {
+  readonly history?: readonly ShipmentStatusEvent[];
+}
+
 export interface ShipmentsListResponse {
   readonly items: readonly Shipment[];
   readonly total: number;

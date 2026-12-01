@@ -4,7 +4,7 @@ import type { Observable } from 'rxjs';
 
 import {
   DEFAULT_SHIPMENT_PAGE_SIZE,
-  type Shipment,
+  type ShipmentDetail,
   type ShipmentStatus,
   type ShipmentsListResponse,
 } from '../shipment.model';
@@ -13,12 +13,12 @@ import {
 export class ShipmentsService {
   private readonly http = inject(HttpClient);
 
-  getById(id: string): Observable<Shipment> {
-    return this.http.get<Shipment>(`/api/shipments/${encodeURIComponent(id)}`);
+  getById(id: string): Observable<ShipmentDetail> {
+    return this.http.get<ShipmentDetail>(`/api/shipments/${encodeURIComponent(id)}`);
   }
 
-  updateStatus(id: string, status: ShipmentStatus): Observable<Shipment> {
-    return this.http.patch<Shipment>(`/api/shipments/${encodeURIComponent(id)}/status`, {
+  updateStatus(id: string, status: ShipmentStatus): Observable<ShipmentDetail> {
+    return this.http.patch<ShipmentDetail>(`/api/shipments/${encodeURIComponent(id)}/status`, {
       status,
     });
   }

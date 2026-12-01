@@ -267,6 +267,13 @@ Seeded shipments start with an empty history. History lives in memory
 along with the current status. List responses still contain shipment
 summaries.
 
+## Step 26: Show status history in Angular
+
+The shipment detail page displays API history in recorded order with timestamps
+shown in UTC+3. A successful PATCH response refreshes the current status and the
+timeline together through `shipmentDetail.shipment`. An empty timeline means
+the server has recorded no changes for that shipment yet.
+
 ## Verification
 
 ```sh
