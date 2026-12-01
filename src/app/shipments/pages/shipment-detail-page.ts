@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -10,6 +9,7 @@ import { Store } from '@ngxs/store';
 import { distinctUntilChanged, filter, map } from 'rxjs';
 
 import { ShipmentInputForm } from '../components/shipment-input-form';
+import { ShipmentDateTimePipe } from '../shipment-date';
 import {
   shipmentStatusLabels,
   shipmentWarehouseLabel,
@@ -38,7 +38,7 @@ const nextStatuses: Readonly<Record<ShipmentStatus, readonly ShipmentStatus[]>> 
 @Component({
   selector: 'app-shipment-detail-page',
   imports: [
-    DatePipe, MatButton, MatFormField, MatLabel, MatOption, MatSelect, ReactiveFormsModule,
+    ShipmentDateTimePipe, MatButton, MatFormField, MatLabel, MatOption, MatSelect, ReactiveFormsModule,
     RouterLink, ShipmentInputForm,
   ],
   templateUrl: './shipment-detail-page.html',

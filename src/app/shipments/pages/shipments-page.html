@@ -81,11 +81,19 @@
           </mat-form-field>
           <mat-form-field appearance="outline" floatLabel="always">
             <mat-label>Delivery from (UTC+3)</mat-label>
-            <input matInput type="date" formControlName="deliveryFrom" />
+            <input matInput [matDatepicker]="fromCalendar" placeholder="DD.MM.YYYY"
+              formControlName="deliveryFrom" />
+            <mat-datepicker-toggle matIconSuffix aria-label="Open delivery start calendar" [for]="fromCalendar" />
+            <mat-datepicker #fromCalendar />
+            <mat-error>Enter a valid date as DD.MM.YYYY.</mat-error>
           </mat-form-field>
           <mat-form-field appearance="outline" floatLabel="always">
-            <mat-label>Delivery through (UTC+3)</mat-label>
-            <input matInput type="date" formControlName="deliveryTo" />
+            <mat-label>Delivery to (UTC+3)</mat-label>
+            <input matInput [matDatepicker]="toCalendar" placeholder="DD.MM.YYYY"
+              formControlName="deliveryTo" />
+            <mat-datepicker-toggle matIconSuffix aria-label="Open delivery end calendar" [for]="toCalendar" />
+            <mat-datepicker #toCalendar />
+            <mat-error>Enter a valid date as DD.MM.YYYY.</mat-error>
           </mat-form-field>
         </div>
         @if (invalidDeliveryRange()) {
@@ -153,7 +161,7 @@
                 <td class="warehouse-column">{{ warehouseLabel(shipment.originWarehouseId) }}</td>
                 <td class="delivery-column">
                   <time [attr.datetime]="shipment.estimatedDeliveryAt">
-                    {{ shipment.estimatedDeliveryAt | date: 'd MMM y, HH:mm' : '+0300' }}
+                    {{ shipment.estimatedDeliveryAt | shipmentDateTime }}
                   </time>
                 </td>
                 <td>

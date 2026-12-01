@@ -14,11 +14,22 @@
       <mat-error>Enter a destination city.</mat-error>
     </mat-form-field>
     <mat-form-field appearance="outline" floatLabel="always">
-      <mat-label>Estimated delivery (UTC+3)</mat-label>
-      <input matInput type="datetime-local" formControlName="estimatedDeliveryAt" required />
-      <mat-error>Choose a future date and time.</mat-error>
+      <mat-label>Delivery date (UTC+3)</mat-label>
+      <input matInput [matDatepicker]="deliveryCalendar" placeholder="DD.MM.YYYY"
+        formControlName="deliveryDate" required />
+      <mat-datepicker-toggle matIconSuffix [for]="deliveryCalendar" />
+      <mat-datepicker #deliveryCalendar />
+      <mat-error>Enter a valid date as DD.MM.YYYY.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline" floatLabel="always">
+      <mat-label>Delivery time (UTC+3)</mat-label>
+      <input matInput formControlName="deliveryTime" placeholder="HH:mm" maxlength="5" required />
+      <mat-error>Enter a 24-hour time as HH:mm.</mat-error>
     </mat-form-field>
   </div>
+  @if (invalidDelivery()) {
+    <p class="shipment-error" role="alert">Choose a future delivery date and time.</p>
+  }
   @if (errorMessage(); as message) {
     <p class="shipment-error" role="alert">{{ message }}</p>
   }

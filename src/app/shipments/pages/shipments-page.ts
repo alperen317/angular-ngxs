@@ -1,8 +1,8 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginator, type PageEvent } from '@angular/material/paginator';
@@ -12,6 +12,14 @@ import { Actions, Store, ofActionSuccessful } from '@ngxs/store';
 import { debounceTime, distinctUntilChanged, filter, map, shareReplay, switchMap } from 'rxjs';
 
 import { ShipmentInputForm } from '../components/shipment-input-form';
+import {
+  ShipmentDateTimePipe,
+  calendarDateFromIsoDay,
+  displayIsoDay,
+  isoDayFromCalendarDate,
+  readIsoDay,
+  shipmentCalendarProviders,
+} from '../shipment-date';
 import {
   DEFAULT_SHIPMENT_PAGE_SIZE,
   sameShipmentDeliveryFields,
@@ -40,16 +48,6 @@ const filterStatuses: readonly ShipmentStatus[] = [
 
 type FilterKey = 'status' | 'warehouseId' | 'deliveryFrom' | 'deliveryTo' | 'overdue' | 'q';
 
-function readDeliveryDay(value: string | null): string | undefined {
-  if (value && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    const day = new Date(`${value}T00:00:00Z`);
-    if (Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value) {
-      return value;
-    }
-  }
-  return undefined;
-}
-
 function readPositiveInteger(
   value: string | null,
   fallback: number,
@@ -66,8 +64,8 @@ function readPositiveInteger(
 @Component({
   selector: 'app-shipments-page',
   imports: [
-    DatePipe,
     MatButtonModule,
+    MatDatepickerModule,
     MatFormFieldModule,
     MatInputModule,
     MatPaginator,
@@ -75,7 +73,9 @@ function readPositiveInteger(
     ReactiveFormsModule,
     RouterLink,
     ShipmentInputForm,
+    ShipmentDateTimePipe,
   ],
+  providers: shipmentCalendarProviders,
   templateUrl: './shipments-page.html',
   styleUrl: './shipments-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -109,15 +109,15 @@ export class ShipmentsPage {
     if (search) filters.push({ key: 'q', label: `Search: ${search}` });
     if (status) filters.push({ key: 'status', label: shipmentStatusLabels[status] });
     if (warehouseId) filters.push({ key: 'warehouseId', label: shipmentWarehouseLabel(warehouseId) });
-    if (deliveryFrom) filters.push({ key: 'deliveryFrom', label: `From ${deliveryFrom}` });
-    if (deliveryTo) filters.push({ key: 'deliveryTo', label: `Through ${deliveryTo}` });
+    if (deliveryFrom) filters.push({ key: 'deliveryFrom', label: `From ${displayIsoDay(deliveryFrom)}` });
+    if (deliveryTo) filters.push({ key: 'deliveryTo', label: `To ${displayIsoDay(deliveryTo)}` });
     if (overdue) filters.push({ key: 'overdue', label: 'Overdue only' });
     return filters;
   });
   protected readonly deliveryForm = new FormGroup({
     warehouseId: new FormControl('', { nonNullable: true }),
-    deliveryFrom: new FormControl('', { nonNullable: true }),
-    deliveryTo: new FormControl('', { nonNullable: true }),
+    deliveryFrom: new FormControl<Date | null>(null),
+    deliveryTo: new FormControl<Date | null>(null),
   });
   protected readonly invalidDeliveryRange = signal(false);
   protected readonly searchControl = new FormControl('', { nonNullable: true });
@@ -160,8 +160,8 @@ export class ShipmentsPage {
     ).subscribe(({ warehouseId, deliveryFrom, deliveryTo }) => {
       this.deliveryForm.setValue({
         warehouseId: warehouseId ?? '',
-        deliveryFrom: deliveryFrom ?? '',
-        deliveryTo: deliveryTo ?? '',
+        deliveryFrom: calendarDateFromIsoDay(deliveryFrom),
+        deliveryTo: calendarDateFromIsoDay(deliveryTo),
       });
       this.invalidDeliveryRange.set(false);
     });
@@ -201,8 +201,8 @@ export class ShipmentsPage {
     const params = this.route.snapshot.queryParamMap;
     const status = params.get('status');
     const warehouseId = shipmentWarehouses.find(({ id }) => id === params.get('warehouseId'))?.id;
-    const deliveryFrom = readDeliveryDay(params.get('deliveryFrom'));
-    const deliveryTo = readDeliveryDay(params.get('deliveryTo'));
+    const deliveryFrom = readIsoDay(params.get('deliveryFrom'));
+    const deliveryTo = readIsoDay(params.get('deliveryTo'));
     const reversed = !!(deliveryFrom && deliveryTo && deliveryFrom > deliveryTo);
     const delivery: ShipmentDeliveryFilters = {
       warehouseId,
@@ -260,20 +260,19 @@ export class ShipmentsPage {
   }
 
   protected applyDeliveryFilters(): void {
+    this.deliveryForm.markAllAsTouched();
     const { warehouseId, deliveryFrom, deliveryTo } = this.deliveryForm.getRawValue();
-    const invalid = !!(
-      (deliveryFrom && !readDeliveryDay(deliveryFrom)) ||
-      (deliveryTo && !readDeliveryDay(deliveryTo)) ||
-      (deliveryFrom && deliveryTo && deliveryFrom > deliveryTo)
-    );
-    this.invalidDeliveryRange.set(invalid);
-    if (invalid) {
+    const from = isoDayFromCalendarDate(deliveryFrom);
+    const to = isoDayFromCalendarDate(deliveryTo);
+    const reversed = !!(from && to && from > to);
+    this.invalidDeliveryRange.set(reversed);
+    if (this.deliveryForm.invalid || reversed) {
       return;
     }
     this.updateFilterQuery({
       warehouseId: warehouseId || null,
-      deliveryFrom: deliveryFrom || null,
-      deliveryTo: deliveryTo || null,
+      deliveryFrom: from ?? null,
+      deliveryTo: to ?? null,
     });
   }
 

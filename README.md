@@ -422,6 +422,10 @@ Date bounds use inclusive calendar days in UTC+3. The API applies these
 filters before calculating the total and page. Inspect the `delivery` payload
 of `[Shipments] Load Shipments` in Redux DevTools.
 
+The date inputs and filter labels use `DD.MM.YYYY`. Delivery times use the
+24-hour `HH:mm` format. List and history timestamps use both in UTC+3.
+API dates retain their ISO format.
+
 ## Step 39: Reject stale shipment writes
 
 Shipment details include a numeric `version`. Send the version from the last

@@ -61,10 +61,14 @@ describe('ShipmentsPage', () => {
     const city = compiled.querySelector<HTMLInputElement>('input[formControlName="destinationCity"]')!;
     city.value = 'Ankara';
     city.dispatchEvent(new Event('input'));
-    const delivery = compiled.querySelector<HTMLInputElement>('input[type="datetime-local"]')!;
-    delivery.value = new Date(Date.now() + 86_400_000).toISOString().slice(0, 16);
-    delivery.dispatchEvent(new Event('input'));
-    const expectedDelivery = new Date(`${delivery.value}+03:00`).toISOString();
+    const [deliveryDay, deliveryTime] = new Date(Date.now() + 86_400_000).toISOString().slice(0, 16).split('T');
+    const date = compiled.querySelector<HTMLInputElement>('[formControlName="deliveryDate"]')!;
+    const time = compiled.querySelector<HTMLInputElement>('[formControlName="deliveryTime"]')!;
+    date.value = deliveryDay.split('-').reverse().join('.');
+    date.dispatchEvent(new Event('input'));
+    time.value = deliveryTime;
+    time.dispatchEvent(new Event('input'));
+    const expectedDelivery = new Date(`${deliveryDay}T${deliveryTime}+03:00`).toISOString();
     const submit = compiled.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     submit.click();
     fixture.detectChanges();
@@ -169,7 +173,7 @@ describe('ShipmentsPage', () => {
     compiled.querySelector<HTMLButtonElement>('[aria-controls="shipment-filter-panel"]')!.click();
     fixture.detectChanges();
     const from = compiled.querySelector<HTMLInputElement>('[formControlName="deliveryFrom"]')!;
-    expect(from.value).toBe('2026-12-01');
+    expect(from.value).toBe('01.12.2026');
     expect(compiled.querySelector('.delivery-filter-actions [aria-pressed]')?.getAttribute('aria-pressed'))
       .toBe('true');
     const filtered = http.expectOne((request) => request.params.get('overdue') === 'true');

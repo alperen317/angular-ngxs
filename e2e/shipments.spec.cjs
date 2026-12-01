@@ -16,14 +16,17 @@ test('creates and edits a shipment through the Angular forms', async ({ page }) 
 
   await chooseOption(page, create.getByRole('combobox', { name: 'Origin warehouse' }), 'Warehouse 1');
   await create.getByRole('textbox', { name: 'Destination city' }).fill('Edirne');
-  const localDeliveryTime = new Date(Date.now() + 86_400_000).toISOString().slice(0, 16);
-  await create.getByLabel('Estimated delivery (UTC+3)').fill(localDeliveryTime);
+  const [day, time] = new Date(Date.now() + 86_400_000).toISOString().slice(0, 16).split('T');
+  const date = day.split('-').reverse().join('.');
+  await create.getByLabel('Delivery date (UTC+3)').fill(date);
+  await create.getByLabel('Delivery time (UTC+3)').fill(time);
   const response = page.waitForResponse((result) =>
     result.url().endsWith('/api/shipments') && result.request().method() === 'POST');
   await create.getByRole('button', { name: 'Create shipment' }).click();
   const saved = await response;
   expect(saved.status()).toBe(201);
   const shipment = await saved.json();
+  expect(shipment.estimatedDeliveryAt).toBe(new Date(`${day}T${time}+03:00`).toISOString());
   await expect(pagination).toContainText('1 – 5 of 5');
   await page.getByRole('status').getByRole('link', { name: shipment.trackingNumber }).click();
   await expect(page.getByRole('heading', { name: shipment.trackingNumber })).toBeVisible();
@@ -37,6 +40,8 @@ test('creates and edits a shipment through the Angular forms', async ({ page }) 
   await expect(page.getByRole('status').getByText('Shipment details updated.')).toBeVisible();
   await page.reload();
   await expect(page.locator('.shipment-facts')).toContainText('Ankara');
+  await expect(page.locator('.shipment-facts time')).toHaveText(`${date}, ${time}`);
+  await expect(page.locator('.shipment-facts time')).toHaveAttribute('datetime', shipment.estimatedDeliveryAt);
   await expect(page.getByRole('region', { name: 'Status history' }).getByRole('listitem'))
     .toHaveCount(1);
 });
@@ -127,6 +132,32 @@ test('keeps mobile results visible and lets users remove an applied filter', asy
   await page.setViewportSize({ width: 320, height: 760 });
   await expect(result).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test.describe('delivery dates in a Turkish browser locale', () => {
+  test.use({ locale: 'tr-TR', timezoneId: 'America/Los_Angeles', viewport: { width: 390, height: 844 } });
+
+  test('shows typed and selected dates consistently while keeping ISO days in the URL', async ({ page }) => {
+    await page.goto('/?deliveryFrom=2026-12-01');
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    const from = page.getByRole('textbox', { name: 'Delivery from (UTC+3)', exact: true });
+    const to = page.getByRole('textbox', { name: 'Delivery to (UTC+3)', exact: true });
+    await expect(from).toHaveValue('01.12.2026');
+    await expect(to).toHaveAttribute('placeholder', 'DD.MM.YYYY');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await to.fill('31.02.2026');
+    await page.getByRole('button', { name: 'Apply delivery filters' }).click();
+    await expect(page.getByText('Enter a valid date as DD.MM.YYYY.', { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/deliveryFrom=2026-12-01$/);
+
+    await to.clear();
+    await page.getByRole('button', { name: 'Open delivery start calendar' }).click();
+    await page.getByRole('button', { name: '2 December 2026', exact: true }).click();
+    await expect(from).toHaveValue('02.12.2026');
+    await page.getByRole('button', { name: 'Apply delivery filters' }).click();
+    await expect(page).toHaveURL(/deliveryFrom=2026-12-02$/);
+    await expect(page.getByRole('button', { name: 'Remove From 02.12.2026' })).toBeVisible();
+  });
 });
 
 test('updates filtered totals when a shipment is archived and restored', async ({ page }) => {

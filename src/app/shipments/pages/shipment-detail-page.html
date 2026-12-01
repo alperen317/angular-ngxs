@@ -50,7 +50,7 @@
               <dt>Estimated delivery (UTC+3)</dt>
               <dd>
                 <time [attr.datetime]="shipment.estimatedDeliveryAt">
-                  {{ shipment.estimatedDeliveryAt | date: 'd MMM y, HH:mm' : '+0300' }}
+                  {{ shipment.estimatedDeliveryAt | shipmentDateTime }}
                 </time>
               </dd>
             </div>
@@ -145,7 +145,7 @@
                     }
                   </span>
                   <time [attr.datetime]="event.changedAt">
-                    {{ event.changedAt | date: 'd MMM y, HH:mm' : '+0300' }}
+                    {{ event.changedAt | shipmentDateTime }}
                   </time>
                 </li>
               }
