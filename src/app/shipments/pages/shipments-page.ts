@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, isDevMode, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -11,6 +11,7 @@ import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/rout
 import { Actions, Store, ofActionSuccessful } from '@ngxs/store';
 import { debounceTime, distinctUntilChanged, filter, map, shareReplay, switchMap } from 'rxjs';
 
+import { ShipmentActivityPanel } from '../activity/shipment-activity-panel';
 import { ShipmentInputForm } from '../components/shipment-input-form';
 import {
   ShipmentDateTimePipe,
@@ -72,6 +73,7 @@ function readPositiveInteger(
     MatSelectModule,
     ReactiveFormsModule,
     RouterLink,
+    ShipmentActivityPanel,
     ShipmentInputForm,
     ShipmentDateTimePipe,
   ],
@@ -100,6 +102,8 @@ export class ShipmentsPage {
   protected readonly warehouseLabel = shipmentWarehouseLabel;
   protected readonly deliveryFilters = this.store.selectSignal(ShipmentsState.deliveryFilters);
   protected readonly showFilters = signal(false);
+  protected readonly activityEnabled = isDevMode();
+  protected readonly showActivity = signal(false);
   private readonly appliedSearch = signal('');
   protected readonly appliedFilters = computed(() => {
     const status = this.selectedStatus();

@@ -153,6 +153,13 @@ h1 {
   padding-block: 0.35rem;
 }
 
+.list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
 .result-count {
   margin: 0;
   font: var(--mat-sys-label-large);

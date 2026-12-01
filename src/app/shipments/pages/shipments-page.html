@@ -129,11 +129,27 @@
             {{ total() }} {{ total() === 1 ? 'shipment' : 'shipments' }}
           }
         </p>
-        <button mat-button type="button"
-          [disabled]="loadStatus() === 'loading'" (click)="loadShipments()">
-          {{ loadStatus() === 'error' ? 'Retry loading' : 'Refresh' }}
-        </button>
+        <div class="list-actions">
+          <button mat-button type="button"
+            [disabled]="loadStatus() === 'loading'" (click)="loadShipments()">
+            {{ loadStatus() === 'error' ? 'Retry loading' : 'Refresh' }}
+          </button>
+          @if (activityEnabled) {
+            <button mat-button type="button" aria-controls="shipment-activity"
+              [attr.aria-expanded]="showActivity()" (click)="showActivity.set(!showActivity())">
+              NGXS Activity
+            </button>
+          }
+        </div>
       </div>
+
+      @if (activityEnabled) {
+        <div id="shipment-activity" [hidden]="!showActivity()">
+          @defer (when showActivity()) {
+            <app-shipment-activity-panel />
+          }
+        </div>
+      }
 
       @if (loadStatus() === 'error') {
         <p class="list-message" role="alert">Shipments could not be loaded. Try again.</p>

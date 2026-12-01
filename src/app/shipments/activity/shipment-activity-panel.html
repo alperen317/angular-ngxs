@@ -1,0 +1,67 @@
+<section class="activity-panel" aria-labelledby="activity-heading">
+  <header>
+    <h2 id="activity-heading">NGXS Activity</h2>
+    <p>Last 20 tracked actions · UTC+3</p>
+  </header>
+
+  @if (selected(); as action) {
+    <div class="activity-layout">
+      <ol class="activity-events" role="list" aria-label="Action timeline">
+        @for (entry of entries(); track entry.id) {
+          <li>
+            <button type="button" [attr.aria-pressed]="entry.id === action.id"
+              (click)="selectedId.set(entry.id)">
+              <span class="event-name">{{ entry.action }}</span>
+              <span class="event-meta">
+                <span class="event-status" [attr.data-status]="entry.status">{{ entry.status }}</span>
+                <time>{{ entry.timestamp | date: 'HH:mm:ss' : '+0300' }}</time>
+              </span>
+            </button>
+          </li>
+        }
+      </ol>
+
+      <section class="activity-detail" aria-label="Selected action">
+        <h3>{{ action.action }}</h3>
+        <div class="action-lifecycle" aria-label="Action lifecycle">
+          <span class="event-status" data-status="DISPATCHED">DISPATCHED</span>
+          @if (action.duration !== null) {
+            <span aria-hidden="true">→</span>
+            <span class="event-status" [attr.data-status]="action.status">{{ action.status }}</span>
+            <span>{{ action.duration }} ms</span>
+          }
+        </div>
+        @if (action.error) {
+          <p class="action-error">{{ action.error }}</p>
+        }
+
+        <h4>Payload</h4>
+        <pre>{{ action.payload | json }}</pre>
+
+        <h4>State changes</h4>
+        @if (action.duration === null) {
+          <p>Waiting for the action outcome.</p>
+        } @else if (changes().length) {
+          <table aria-label="State changes">
+            <thead>
+              <tr><th scope="col">Field</th><th scope="col">Before</th><th scope="col">After</th></tr>
+            </thead>
+            <tbody>
+              @for (change of changes(); track change.field) {
+                <tr>
+                  <th scope="row"><code>{{ change.field }}</code></th>
+                  <td>{{ (change.before | json) || '—' }}</td>
+                  <td>{{ (change.after | json) || '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <p>No changes in the observed fields.</p>
+        }
+      </section>
+    </div>
+  } @else {
+    <p>Search shipments or update a status to start tracking actions.</p>
+  }
+</section>

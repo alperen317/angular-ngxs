@@ -495,6 +495,19 @@ The URL holds the filters, the reactive form holds the draft, and NGXS holds
 the request state and the last confirmed shipment. NestJS and SQLite enforce
 the write rules and persist the result.
 
+## Step 42: Inspect NGXS action lifecycles
+
+In development, open **NGXS Activity** next to **Refresh** on the shipments list.
+The panel keeps the last 20 `LoadShipments` and `UpdateShipmentStatus` actions
+across navigation. Select an action to inspect its payload, elapsed time, outcome,
+and the fields that differ between dispatch and completion. Other actions can
+change those fields while requests overlap.
+
+To observe cancellation, throttle the browser network, search for a term, and
+wait for its action to show `DISPATCHED`. Change the search while that request is
+still pending. The first action should become `CANCELED` and the new request
+should become `SUCCESSFUL` when it completes.
+
 ## Verification
 
 ```sh

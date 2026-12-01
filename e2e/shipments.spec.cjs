@@ -9,6 +9,7 @@ test('creates and edits a shipment through the Angular forms', async ({ page }) 
   await page.goto('/');
   const pagination = page.getByLabel('Shipments pagination');
   await expect(pagination).toContainText('1 – 4 of 4');
+  await expect(page.getByRole('button', { name: 'NGXS Activity' })).toHaveCount(0);
   await page.getByRole('button', { name: 'New shipment' }).click();
   const create = page.getByRole('region', { name: 'Create shipment' });
   await create.getByRole('button', { name: 'Create shipment' }).click();
