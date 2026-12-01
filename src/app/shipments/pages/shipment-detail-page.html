@@ -36,5 +36,39 @@
         </dd>
       </div>
     </dl>
+
+    <section class="status-update" aria-labelledby="update-status-heading">
+      <h2 id="update-status-heading">Update status</h2>
+      @if (saveStatus() === 'success') {
+        <p role="status">Status updated.</p>
+      } @else if (saveStatus() === 'conflict') {
+        <p role="alert">This status change is no longer available. Reload the shipment before trying again.</p>
+        <button mat-stroked-button type="button" (click)="load(shipment.id)">Reload shipment</button>
+      } @else if (saveStatus() === 'error') {
+        <p role="alert">The status could not be saved. Try again.</p>
+      }
+
+      @if (nextStatuses().length) {
+        <form class="status-form" [formGroup]="statusForm" (ngSubmit)="save(shipment.id)">
+          <mat-form-field appearance="outline">
+            <mat-label>Next status</mat-label>
+            <mat-select formControlName="status">
+              @for (status of nextStatuses(); track status) {
+                <mat-option [value]="status">{{ statusLabels[status] }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <button
+            mat-flat-button
+            type="submit"
+            [disabled]="statusControl.value === null || saveStatus() === 'saving' || saveStatus() === 'conflict'"
+          >
+            {{ saveStatus() === 'saving' ? 'Saving...' : 'Save status' }}
+          </button>
+        </form>
+      } @else {
+        <p>This shipment has reached its final status.</p>
+      }
+    </section>
   }
 </main>

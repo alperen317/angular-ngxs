@@ -245,6 +245,17 @@ An invalid status returns HTTP 400, an unknown ID returns HTTP 404, and a
 disallowed transition returns HTTP 409. This step updates the current
 status in memory. Restarting the backend restores the seeded records.
 
+## Step 24: Change a shipment status from Angular
+
+Open `/shipments/shipment-101`, choose **Delivered**, and click **Save status**.
+`UpdateShipmentStatus` sends the PATCH request and records its progress in
+`shipmentDetail.savesById`. A successful response updates the detail. Going
+back to the list loads the records again from the API.
+
+The form retains its selection on request failure. If the API rejects a
+transition with HTTP 409, reload the shipment before trying another transition.
+The backend validates transitions and stores changes in memory.
+
 ## Verification
 
 ```sh

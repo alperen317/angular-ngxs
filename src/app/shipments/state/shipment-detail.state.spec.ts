@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideStore, Store } from '@ngxs/store';
 
 import type { Shipment } from '../shipment.model';
-import { LoadShipmentDetail } from './shipment-detail.actions';
+import { LoadShipmentDetail, UpdateShipmentStatus } from './shipment-detail.actions';
 import { ShipmentDetailState } from './shipment-detail.state';
 
 const shipment: Shipment = {
@@ -44,6 +44,7 @@ describe('ShipmentDetailState', () => {
       id: shipment.id,
       shipment: null,
       loadStatus: 'loading',
+      savesById: {},
     });
 
     http.expectOne({ method: 'GET', url: '/api/shipments/shipment-102' }).flush(shipment);
@@ -51,6 +52,7 @@ describe('ShipmentDetailState', () => {
       id: shipment.id,
       shipment,
       loadStatus: 'success',
+      savesById: {},
     });
   });
 
@@ -68,5 +70,57 @@ describe('ShipmentDetailState', () => {
     http.expectOne('/api/shipments/shipment-102').flush(shipment);
     expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(shipment);
     expect(onError).toHaveBeenCalledTimes(2);
+  });
+
+  it('tracks saving and applies the returned shipment only once', () => {
+    const inTransit: Shipment = { ...shipment, status: 'IN_TRANSIT' };
+    store.dispatch(new LoadShipmentDetail(shipment.id));
+    http.expectOne('/api/shipments/shipment-102').flush(inTransit);
+
+    store.dispatch(new UpdateShipmentStatus(shipment.id, 'DELIVERED'));
+    store.dispatch(new UpdateShipmentStatus(shipment.id, 'DELIVERED'));
+    expect(store.selectSnapshot(ShipmentDetailState.saveStatus)).toBe('saving');
+    expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(inTransit);
+
+    const request = http.expectOne({ method: 'PATCH', url: '/api/shipments/shipment-102/status' });
+    expect(request.request.body).toEqual({ status: 'DELIVERED' });
+    request.flush(shipment);
+
+    expect(store.selectSnapshot(ShipmentDetailState.saveStatus)).toBe('success');
+    expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(shipment);
+  });
+
+  it('reports a conflict without replacing the current shipment', () => {
+    const inTransit: Shipment = { ...shipment, status: 'IN_TRANSIT' };
+    store.dispatch(new LoadShipmentDetail(shipment.id));
+    http.expectOne('/api/shipments/shipment-102').flush(inTransit);
+
+    const onError = jasmine.createSpy('onError');
+    store.dispatch(new UpdateShipmentStatus(shipment.id, 'DELIVERED')).subscribe({ error: onError });
+    http.expectOne('/api/shipments/shipment-102/status').flush(null, {
+      status: 409,
+      statusText: 'Conflict',
+    });
+
+    expect(store.selectSnapshot(ShipmentDetailState.saveStatus)).toBe('conflict');
+    expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(inTransit);
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a pending save when opening another shipment', () => {
+    const inTransit: Shipment = { ...shipment, status: 'IN_TRANSIT' };
+    store.dispatch(new LoadShipmentDetail(shipment.id));
+    http.expectOne('/api/shipments/shipment-102').flush(inTransit);
+    store.dispatch(new UpdateShipmentStatus(shipment.id, 'DELIVERED'));
+    const save = http.expectOne('/api/shipments/shipment-102/status');
+
+    const other: Shipment = { ...inTransit, id: 'shipment-101', trackingNumber: 'SHP-2101' };
+    store.dispatch(new LoadShipmentDetail(other.id));
+    http.expectOne('/api/shipments/shipment-101').flush(other);
+    expect(save.cancelled).toBeFalse();
+    save.flush(shipment);
+
+    expect(store.selectSnapshot(ShipmentDetailState.saveStatus)).toBe('idle');
+    expect(store.selectSnapshot(ShipmentDetailState.view).shipment).toEqual(other);
   });
 });

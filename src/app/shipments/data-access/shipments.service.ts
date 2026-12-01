@@ -17,6 +17,12 @@ export class ShipmentsService {
     return this.http.get<Shipment>(`/api/shipments/${encodeURIComponent(id)}`);
   }
 
+  updateStatus(id: string, status: ShipmentStatus): Observable<Shipment> {
+    return this.http.patch<Shipment>(`/api/shipments/${encodeURIComponent(id)}/status`, {
+      status,
+    });
+  }
+
   list(
     status: ShipmentStatus | null,
     query: string,
