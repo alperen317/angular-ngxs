@@ -19,34 +19,63 @@ import {
   type ShipmentDetail,
   type ShipmentStatus,
   type ShipmentsListResponse,
+  type UpdateShipmentDetailsInput,
 } from './shipment.model';
 import { ShipmentsService } from './shipments.service';
 
-function parseCreateShipment(body: unknown): CreateShipmentInput {
+function readShipmentPayload(body: unknown): Record<string, unknown> {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
     throw new BadRequestException('A shipment object is required.');
   }
 
-  const { originWarehouseId, destinationCity, estimatedDeliveryAt } = body as Record<string, unknown>;
-  if (originWarehouseId !== 'warehouse-1' && originWarehouseId !== 'warehouse-2') {
+  return body as Record<string, unknown>;
+}
+
+function parseWarehouse(input: unknown): string {
+  if (input !== 'warehouse-1' && input !== 'warehouse-2') {
     throw new BadRequestException('Select a valid origin warehouse.');
   }
-  const city = typeof destinationCity === 'string' ? destinationCity.trim() : '';
+  return input;
+}
+
+function parseCity(input: unknown): string {
+  const city = typeof input === 'string' ? input.trim() : '';
   if (!city || city.length > 80) {
     throw new BadRequestException('Destination city must contain 1 to 80 characters.');
   }
+  return city;
+}
+
+function parseDeliveryTime(input: unknown): string {
   const utcFormat = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
-  if (typeof estimatedDeliveryAt !== 'string' || !utcFormat.test(estimatedDeliveryAt)) {
+  if (typeof input !== 'string' || !utcFormat.test(input)) {
     throw new BadRequestException('Use an ISO 8601 UTC estimated delivery timestamp.');
   }
-  const deliveryTime = new Date(estimatedDeliveryAt);
-  const normalizedInput = estimatedDeliveryAt.includes('.')
-    ? estimatedDeliveryAt
-    : estimatedDeliveryAt.replace('Z', '.000Z');
+  const deliveryTime = new Date(input);
+  const normalizedInput = input.includes('.') ? input : input.replace('Z', '.000Z');
   if (!(deliveryTime.getTime() > Date.now()) || deliveryTime.toISOString() !== normalizedInput) {
     throw new BadRequestException('Estimated delivery must be a valid time in the future.');
   }
-  return { originWarehouseId, destinationCity: city, estimatedDeliveryAt: normalizedInput };
+  return normalizedInput;
+}
+
+function parseDetailsPatch(body: unknown): UpdateShipmentDetailsInput {
+  const payload = readShipmentPayload(body);
+  const fields = Object.keys(payload);
+  const editableFields = ['originWarehouseId', 'destinationCity', 'estimatedDeliveryAt'];
+  if (!fields.length || fields.some((field) => !editableFields.includes(field))) {
+    throw new BadRequestException('Provide at least one editable shipment field.');
+  }
+
+  return {
+    ...('originWarehouseId' in payload && {
+      originWarehouseId: parseWarehouse(payload.originWarehouseId),
+    }),
+    ...('destinationCity' in payload && { destinationCity: parseCity(payload.destinationCity) }),
+    ...('estimatedDeliveryAt' in payload && {
+      estimatedDeliveryAt: parseDeliveryTime(payload.estimatedDeliveryAt),
+    }),
+  };
 }
 
 @Controller('shipments')
@@ -55,7 +84,13 @@ export class ShipmentsController {
 
   @Post()
   create(@Body() body: unknown): ShipmentDetail {
-    return this.shipments.create(parseCreateShipment(body));
+    const payload = readShipmentPayload(body);
+    const input: CreateShipmentInput = {
+      originWarehouseId: parseWarehouse(payload.originWarehouseId),
+      destinationCity: parseCity(payload.destinationCity),
+      estimatedDeliveryAt: parseDeliveryTime(payload.estimatedDeliveryAt),
+    };
+    return this.shipments.create(input);
   }
 
   @Get()
@@ -95,5 +130,10 @@ export class ShipmentsController {
     @Body('status', new ParseEnumPipe(shipmentStatuses)) status: ShipmentStatus,
   ): ShipmentDetail {
     return this.shipments.updateStatus(id, status);
+  }
+
+  @Patch(':id')
+  updateDetails(@Param('id') id: string, @Body() body: unknown): ShipmentDetail {
+    return this.shipments.updateDetails(id, parseDetailsPatch(body));
   }
 }

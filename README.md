@@ -340,6 +340,13 @@ through saving, success, or error. On success the page refreshes the active
 list query and links to the new detail. A failed request keeps the form open
 with its values ready for a retry.
 
+## Step 34: Update shipment details through the API
+
+`PATCH /api/shipments/:id` accepts one or more editable fields:
+`destinationCity`, `originWarehouseId`, and `estimatedDeliveryAt`. A changed
+estimate must be in the future. The response contains the updated details
+and existing status history. An unknown shipment returns HTTP 404.
+
 ## Verification
 
 ```sh

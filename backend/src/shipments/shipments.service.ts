@@ -10,6 +10,7 @@ import {
   type ShipmentStatusEvent,
   type ShipmentsListQuery,
   type ShipmentsListResponse,
+  type UpdateShipmentDetailsInput,
 } from './shipment.model';
 import { insertShipment, insertStatusEvent, openShipmentDatabase } from './shipment-database';
 
@@ -65,6 +66,12 @@ export class ShipmentsService implements OnModuleDestroy {
   private readonly setStatus = this.database.prepare<[ShipmentStatus, string]>(
     'UPDATE shipments SET status = ? WHERE id = ?',
   );
+  private readonly saveDetails = this.database.prepare<CreateShipmentInput & { id: string }>(
+    `UPDATE shipments
+     SET origin_warehouse_id = @originWarehouseId, destination_city = @destinationCity,
+       estimated_delivery_at = @estimatedDeliveryAt
+     WHERE id = @id`,
+  );
   private readonly appendEvent = this.database.prepare<ShipmentStatusEvent & { shipmentId: string }>(
     insertStatusEvent,
   );
@@ -117,6 +124,19 @@ export class ShipmentsService implements OnModuleDestroy {
         changedAt: new Date().toISOString(),
       });
       return { ...current, status, history: this.selectHistory.all(id) };
+    },
+  ).immediate;
+
+  readonly updateDetails = this.database.transaction(
+    (id: string, changes: UpdateShipmentDetailsInput): ShipmentDetail => {
+      const current = this.selectShipment.get(id);
+      if (!current) {
+        throw new NotFoundException('Shipment not found.');
+      }
+
+      const shipment = { ...current, ...changes };
+      this.saveDetails.run(shipment);
+      return { ...shipment, history: this.selectHistory.all(id) };
     },
   ).immediate;
 
