@@ -4,16 +4,24 @@
     <div class="shipment-controls">
       <button mat-flat-button type="button"
         [attr.aria-expanded]="showCreateForm()"
-        [disabled]="showCreateForm() || creationState().status === 'saving'"
+        [disabled]="showCreateForm() || showBulkDraft() || creationState().status === 'saving'"
         (click)="openCreateForm()">
         <span class="new-shipment-icon" aria-hidden="true">+</span>
         New shipment
       </button>
+      <button mat-stroked-button type="button" [attr.aria-expanded]="showBulkDraft()"
+        [disabled]="showCreateForm() || showBulkDraft() || creationState().status === 'saving'"
+        (click)="showBulkDraft.set(true)">Bulk draft</button>
     </div>
   </header>
 
   @let creation = creationState();
-  @if (showCreateForm()) {
+  @if (showBulkDraft()) {
+    <section class="shipment-create" aria-labelledby="bulk-draft-heading">
+      <h2 id="bulk-draft-heading">Bulk shipment draft</h2>
+      <app-bulk-shipment-draft (closed)="showBulkDraft.set(false)" />
+    </section>
+  } @else if (showCreateForm()) {
     <section class="shipment-create" aria-labelledby="create-shipment-heading">
       <h2 id="create-shipment-heading">Create shipment</h2>
       <app-shipment-input-form

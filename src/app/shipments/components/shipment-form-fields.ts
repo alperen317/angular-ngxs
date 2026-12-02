@@ -1,0 +1,53 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+
+import type { CreateShipmentInput } from '../shipment.model';
+import { deliveryLocalMinute, isoDayFromCalendarDate, shipmentCalendarProviders } from '../shipment-date';
+
+export function createShipmentForm() {
+  return new FormGroup({
+    originWarehouseId: new FormControl('', { nonNullable: true, validators: Validators.required }),
+    destinationCity: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(80)],
+    }),
+    deliveryDate: new FormControl<Date | null>(null, Validators.required),
+    deliveryTime: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(/^(?:[01]\d|2[0-3]):[0-5]\d$/)],
+    }),
+  });
+}
+
+export function readShipmentDraft(
+  form: ReturnType<typeof createShipmentForm>,
+  previousDelivery?: string,
+): CreateShipmentInput | null {
+  const { originWarehouseId, destinationCity, deliveryDate, deliveryTime } = form.getRawValue();
+  const localMinute = `${isoDayFromCalendarDate(deliveryDate)}T${deliveryTime}`;
+  let delivery = previousDelivery;
+  if (!delivery || localMinute !== deliveryLocalMinute(delivery)) {
+    const next = new Date(`${localMinute}:00+03:00`);
+    if (!(next.getTime() > Date.now())) {
+      return null;
+    }
+    delivery = next.toISOString();
+  }
+  return { originWarehouseId, destinationCity: destinationCity.trim(), estimatedDeliveryAt: delivery };
+}
+
+@Component({
+  selector: 'app-shipment-form-fields',
+  imports: [ReactiveFormsModule, MatDatepickerModule, MatFormFieldModule, MatInputModule, MatSelectModule],
+  providers: shipmentCalendarProviders,
+  templateUrl: './shipment-form-fields.html',
+  styleUrl: './shipment-form-fields.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ShipmentFormFields {
+  readonly group = input.required<ReturnType<typeof createShipmentForm>>();
+}

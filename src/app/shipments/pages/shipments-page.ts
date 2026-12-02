@@ -12,6 +12,7 @@ import { Actions, Store, ofActionSuccessful } from '@ngxs/store';
 import { debounceTime, distinctUntilChanged, filter, map, shareReplay, switchMap } from 'rxjs';
 
 import { ShipmentActivityPanel } from '../activity/shipment-activity-panel';
+import { BulkShipmentDraft } from '../components/bulk-shipment-draft';
 import { ShipmentInputForm } from '../components/shipment-input-form';
 import { ShipmentOperations } from '../components/shipment-operations';
 import { WarehouseOverdueChart } from '../components/warehouse-overdue-chart';
@@ -76,6 +77,7 @@ function readPositiveInteger(
     ReactiveFormsModule,
     RouterLink,
     ShipmentActivityPanel,
+    BulkShipmentDraft,
     ShipmentInputForm,
     ShipmentOperations,
     WarehouseOverdueChart,
@@ -140,6 +142,7 @@ export class ShipmentsPage {
   protected readonly invalidDeliveryRange = signal(false);
   protected readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly showCreateForm = signal(false);
+  protected readonly showBulkDraft = signal(false);
 
   constructor() {
     const routeQuery = this.router.events.pipe(

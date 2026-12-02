@@ -1,0 +1,31 @@
+<form [formGroup]="form" (ngSubmit)="showPreview()">
+  @for (row of rows.controls; track row; let index = $index) {
+    <fieldset>
+      <legend>Shipment {{ index + 1 }}</legend>
+      <app-shipment-form-fields [group]="row" />
+      @if (invalidDeliveryRows().includes(index)) {
+        <p class="draft-error" role="alert">Choose a future delivery date and time.</p>
+      }
+      <button mat-button type="button" [disabled]="rows.length === 1"
+        [attr.aria-label]="'Remove shipment ' + (index + 1)" (click)="removeRow(index)">Remove row</button>
+    </fieldset>
+  }
+  <div class="draft-actions">
+    <button mat-stroked-button type="button" (click)="addRow()">Add row</button>
+    <button mat-flat-button type="submit">Preview draft</button>
+    <button mat-button type="button" (click)="closed.emit()">Cancel</button>
+  </div>
+</form>
+
+@if (preview(); as shipments) {
+  <section aria-label="Draft preview">
+    <h3>Draft preview</h3>
+    <p role="status">{{ shipments.length }} shipments ready for review.</p>
+    <ol>
+      @for (shipment of shipments; track $index) {
+        <li>{{ warehouseLabel(shipment.originWarehouseId) }} · {{ shipment.destinationCity }} ·
+          {{ shipment.estimatedDeliveryAt | shipmentDateTime }} (UTC+3)</li>
+      }
+    </ol>
+  </section>
+}

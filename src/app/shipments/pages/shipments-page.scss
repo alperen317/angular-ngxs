@@ -31,6 +31,12 @@ h1 {
   font-size: 1.125rem;
 }
 
+.shipment-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .shipment-workspace,
 .shipment-create,
 .shipment-created {

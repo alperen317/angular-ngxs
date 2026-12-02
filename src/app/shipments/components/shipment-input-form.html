@@ -1,32 +1,5 @@
 <form [formGroup]="form" (ngSubmit)="submit()">
-  <div class="shipment-fields">
-    <mat-form-field appearance="outline" floatLabel="always">
-      <mat-label>Origin warehouse</mat-label>
-      <mat-select formControlName="originWarehouseId" required>
-        <mat-option value="warehouse-1">Warehouse 1</mat-option>
-        <mat-option value="warehouse-2">Warehouse 2</mat-option>
-      </mat-select>
-      <mat-error>Select a warehouse.</mat-error>
-    </mat-form-field>
-    <mat-form-field appearance="outline" floatLabel="always">
-      <mat-label>Destination city</mat-label>
-      <input matInput formControlName="destinationCity" maxlength="80" required />
-      <mat-error>Enter a destination city.</mat-error>
-    </mat-form-field>
-    <mat-form-field appearance="outline" floatLabel="always">
-      <mat-label>Delivery date (UTC+3)</mat-label>
-      <input matInput [matDatepicker]="deliveryCalendar" placeholder="DD.MM.YYYY"
-        formControlName="deliveryDate" required />
-      <mat-datepicker-toggle matIconSuffix [for]="deliveryCalendar" />
-      <mat-datepicker #deliveryCalendar />
-      <mat-error>Enter a valid date as DD.MM.YYYY.</mat-error>
-    </mat-form-field>
-    <mat-form-field appearance="outline" floatLabel="always">
-      <mat-label>Delivery time (UTC+3)</mat-label>
-      <input matInput formControlName="deliveryTime" placeholder="HH:mm" maxlength="5" required />
-      <mat-error>Enter a 24-hour time as HH:mm.</mat-error>
-    </mat-form-field>
-  </div>
+  <app-shipment-form-fields [group]="form" />
   @if (invalidDelivery()) {
     <p class="shipment-error" role="alert">Choose a future delivery date and time.</p>
   }

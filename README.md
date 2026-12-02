@@ -562,6 +562,14 @@ memoized `ShipmentsState.warehouseOverdueRows` selector supplies chart rows and
 relative bar widths. Both the chart and the list page consume it via
 `selectSignal`. The list page uses the same count in the applied warehouse filter.
 
+## Step 47: Preview a bulk shipment draft
+
+Open **Bulk draft** on the shipments page. Add or remove rows, complete their
+delivery details, and select **Preview draft**. The typed `FormArray` contains
+one group per row and shares its fields and date conversion with the single
+shipment form. Editing a row clears the preview. This step keeps the draft in
+the component and does not submit requests.
+
 ## Verification
 
 ```sh

@@ -47,6 +47,39 @@ test('creates and edits a shipment through the Angular forms', async ({ page }) 
     .toHaveCount(1);
 });
 
+test('validates bulk draft rows and previews them without saving', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Bulk draft' }).click();
+  const draft = page.getByRole('region', { name: 'Bulk shipment draft' });
+  const preview = draft.getByRole('region', { name: 'Draft preview' });
+  const previewButton = draft.getByRole('button', { name: 'Preview draft' });
+  await draft.getByRole('button', { name: 'Add row' }).click();
+  await draft.getByRole('button', { name: 'Remove shipment 1' }).click();
+  await draft.getByRole('button', { name: 'Add row' }).click();
+  await previewButton.click();
+  await expect(draft.getByText('Select a warehouse.')).toHaveCount(2);
+
+  for (const [i, city] of ['Ankara', 'Bursa'].entries()) {
+    const row = draft.getByRole('group', { name: `Shipment ${i + 1}` });
+    const select = row.getByRole('combobox', { name: 'Origin warehouse' });
+    await chooseOption(page, select, `Warehouse ${i + 1}`);
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+    await row.getByRole('textbox', { name: 'Destination city' }).fill(city);
+    await row.getByLabel('Delivery date (UTC+3)').fill('15.01.2099');
+    await row.getByLabel('Delivery time (UTC+3)').fill('14:30');
+  }
+  let writes = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'POST') writes++;
+  });
+  await previewButton.click();
+  await expect(preview.getByRole('listitem')).toHaveCount(2);
+  await expect(preview).toContainText('Warehouse 2 · Bursa');
+  await draft.getByRole('textbox', { name: 'Destination city' }).first().fill('Izmir');
+  await expect(preview).toHaveCount(0);
+  expect(writes).toBe(0);
+});
+
 test('shows an optimistic status and rolls it back after a network error', async ({ page }) => {
   let release;
   const gate = new Promise((resolve) => { release = resolve; });
