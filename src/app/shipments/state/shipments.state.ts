@@ -16,8 +16,10 @@ import {
 } from '../shipment.model';
 import {
   CreateShipment,
+  CreateShipmentsBatch,
   LoadShipments,
   ResetShipmentCreation,
+  ResetBatchCreation,
   SetStatusFilter,
 } from './shipments.actions';
 
@@ -25,6 +27,9 @@ type LoadStatus = 'idle' | 'loading' | 'success' | 'error';
 type CreationState =
   | { readonly status: 'idle' | 'saving' | 'error' }
   | { readonly status: 'success'; readonly shipment: ShipmentDetail };
+type BatchCreationState =
+  | { readonly status: 'idle' | 'saving' | 'error' }
+  | { readonly status: 'success'; readonly count: number };
 
 interface ShipmentsStateModel {
   readonly items: readonly Shipment[];
@@ -35,6 +40,7 @@ interface ShipmentsStateModel {
   readonly delivery: ShipmentDeliveryFilters;
   readonly loadStatus: LoadStatus;
   readonly creation: CreationState;
+  readonly batchCreation: BatchCreationState;
 }
 
 @State<ShipmentsStateModel>({
@@ -48,6 +54,7 @@ interface ShipmentsStateModel {
     delivery: {},
     loadStatus: 'idle',
     creation: { status: 'idle' },
+    batchCreation: { status: 'idle' },
   },
 })
 @Injectable()
@@ -124,6 +131,11 @@ export class ShipmentsState {
   }
 
   @Selector()
+  static batchCreation(state: ShipmentsStateModel): BatchCreationState {
+    return state.batchCreation;
+  }
+
+  @Selector()
   static visibleItems({ items, selectedStatus }: ShipmentsStateModel): readonly Shipment[] {
     return selectedStatus === null ? items : items.filter(({ status }) => status === selectedStatus);
   }
@@ -150,6 +162,27 @@ export class ShipmentsState {
   resetCreation(ctx: StateContext<ShipmentsStateModel>): void {
     if (ctx.getState().creation.status !== 'saving') {
       ctx.patchState({ creation: { status: 'idle' } });
+    }
+  }
+
+  @Action(CreateShipmentsBatch)
+  createBatch(
+    ctx: StateContext<ShipmentsStateModel>, { inputs }: CreateShipmentsBatch,
+  ): Observable<readonly ShipmentDetail[]> | void {
+    if (ctx.getState().batchCreation.status === 'saving') {
+      return;
+    }
+    ctx.patchState({ batchCreation: { status: 'saving' } });
+    return this.service.createBatch(inputs).pipe(tap({
+      next: (shipments) => ctx.patchState({ batchCreation: { status: 'success', count: shipments.length } }),
+      error: () => ctx.patchState({ batchCreation: { status: 'error' } }),
+    }));
+  }
+
+  @Action(ResetBatchCreation)
+  resetBatchCreation(ctx: StateContext<ShipmentsStateModel>): void {
+    if (ctx.getState().batchCreation.status !== 'saving') {
+      ctx.patchState({ batchCreation: { status: 'idle' } });
     }
   }
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -21,7 +21,11 @@ import { ShipmentFormFields, createShipmentForm, readShipmentDraft } from './shi
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BulkShipmentDraft {
+  readonly saving = input(false);
+  readonly saveError = input(false);
+  readonly submitted = output<readonly CreateShipmentInput[]>();
   readonly closed = output<void>();
+  protected readonly maxRows = 50;
   protected readonly rows = new FormArray([createShipmentForm()]);
   protected readonly form = new FormGroup({ rows: this.rows });
   protected readonly preview = signal<readonly CreateShipmentInput[] | null>(null);
@@ -29,6 +33,13 @@ export class BulkShipmentDraft {
   protected readonly warehouseLabel = shipmentWarehouseLabel;
 
   constructor() {
+    effect(() => {
+      if (this.saving()) {
+        this.form.disable({ emitEvent: false });
+      } else {
+        this.form.enable({ emitEvent: false });
+      }
+    });
     this.rows.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       this.preview.set(null);
       this.invalidDeliveryRows.set([]);
@@ -36,16 +47,21 @@ export class BulkShipmentDraft {
   }
 
   protected addRow(): void {
-    this.rows.push(createShipmentForm());
+    if (!this.saving() && this.rows.length < this.maxRows) {
+      this.rows.push(createShipmentForm());
+    }
   }
 
   protected removeRow(index: number): void {
-    if (this.rows.length > 1) {
+    if (!this.saving() && this.rows.length > 1) {
       this.rows.removeAt(index);
     }
   }
 
   protected showPreview(): void {
+    if (this.saving()) {
+      return;
+    }
     this.rows.markAllAsTouched();
     const invalid: number[] = [];
     const drafts: CreateShipmentInput[] = [];
@@ -62,5 +78,15 @@ export class BulkShipmentDraft {
     });
     this.invalidDeliveryRows.set(invalid);
     this.preview.set(drafts.length === this.rows.length ? drafts : null);
+  }
+
+  protected save(): void {
+    if (this.preview() && !this.saving()) {
+      this.showPreview();
+      const drafts = this.preview();
+      if (drafts) {
+        this.submitted.emit(drafts);
+      }
+    }
   }
 }

@@ -110,7 +110,15 @@ export class ShipmentsService implements OnModuleDestroy {
     return shipment && { ...shipment, history: this.selectHistory.all(id) };
   });
 
-  readonly create = this.database.transaction((input: CreateShipmentInput): ShipmentDetail => {
+  readonly create = this.database.transaction((input: CreateShipmentInput): ShipmentDetail =>
+    this.insertShipment(input),
+  ).immediate;
+
+  readonly createBatch = this.database.transaction((inputs: readonly CreateShipmentInput[]): ShipmentDetail[] =>
+    inputs.map((input) => this.insertShipment(input)),
+  ).immediate;
+
+  private insertShipment(input: CreateShipmentInput): ShipmentDetail {
     const position = this.nextPosition.get() ?? 1;
     const shipment: StoredShipment = {
       ...input,
@@ -129,7 +137,7 @@ export class ShipmentsService implements OnModuleDestroy {
     this.saveShipment.run(shipment);
     this.appendEvent.run({ ...event, shipmentId: shipment.id });
     return { ...shipment, history: [event] };
-  }).immediate;
+  }
 
   readonly updateStatus = this.database.transaction(
     (id: string, status: ShipmentStatus, version: number): ShipmentDetail => {

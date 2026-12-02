@@ -37,6 +37,8 @@ import {
 import { SetShipmentArchived } from '../state/shipment-detail.actions';
 import {
   CreateShipment,
+  CreateShipmentsBatch,
+  ResetBatchCreation,
   LoadShipments,
   ResetShipmentCreation,
   SetStatusFilter,
@@ -100,6 +102,7 @@ export class ShipmentsPage {
   protected readonly loadStatus = this.store.selectSignal(ShipmentsState.loadStatus);
   protected readonly total = this.store.selectSignal(ShipmentsState.total);
   protected readonly creationState = this.store.selectSignal(ShipmentsState.creation);
+  protected readonly batchCreation = this.store.selectSignal(ShipmentsState.batchCreation);
   protected readonly pagination = signal({ page: 1, pageSize: DEFAULT_SHIPMENT_PAGE_SIZE });
   protected readonly pageSizeOptions = [2, 10, 20, 50];
   protected readonly statusLabels = shipmentStatusLabels;
@@ -242,12 +245,30 @@ export class ShipmentsPage {
   }
 
   protected openCreateForm(): void {
-    this.store.dispatch(new ResetShipmentCreation());
+    this.store.dispatch([new ResetShipmentCreation(), new ResetBatchCreation()]);
     this.showCreateForm.set(true);
   }
 
   protected closeCreateForm(): void {
     this.showCreateForm.set(false);
+  }
+
+  protected openBulkDraft(): void {
+    this.store.dispatch([new ResetBatchCreation(), new ResetShipmentCreation()]);
+    this.showBulkDraft.set(true);
+  }
+
+  protected saveBulkDraft(inputs: readonly CreateShipmentInput[]): void {
+    if (this.batchCreation().status === 'saving') {
+      return;
+    }
+    this.store.dispatch(new CreateShipmentsBatch(inputs)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.showBulkDraft.set(false);
+        this.loadShipments();
+      },
+      error: () => {},
+    });
   }
 
   protected createShipment(input: CreateShipmentInput): void {

@@ -17,6 +17,7 @@ describe('Application store', () => {
         delivery: {},
         loadStatus: 'idle',
         creation: { status: 'idle' },
+        batchCreation: { status: 'idle' },
       },
       shipmentDetail: {
         id: null, shipment: null, loadStatus: 'idle', savesById: {}, detailSavesById: {},

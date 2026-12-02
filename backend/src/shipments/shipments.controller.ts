@@ -31,6 +31,15 @@ function readShipmentPayload(body: unknown): Record<string, unknown> {
   return body as Record<string, unknown>;
 }
 
+function parseCreateShipment(body: unknown): CreateShipmentInput {
+  const payload = readShipmentPayload(body);
+  return {
+    originWarehouseId: parseWarehouse(payload.originWarehouseId),
+    destinationCity: parseCity(payload.destinationCity),
+    estimatedDeliveryAt: parseDeliveryTime(payload.estimatedDeliveryAt),
+  };
+}
+
 function parseWarehouse(input: unknown): string {
   if (input !== 'warehouse-1' && input !== 'warehouse-2') {
     throw new BadRequestException('Select a valid origin warehouse.');
@@ -111,13 +120,15 @@ export class ShipmentsController {
 
   @Post()
   create(@Body() body: unknown): ShipmentDetail {
-    const payload = readShipmentPayload(body);
-    const input: CreateShipmentInput = {
-      originWarehouseId: parseWarehouse(payload.originWarehouseId),
-      destinationCity: parseCity(payload.destinationCity),
-      estimatedDeliveryAt: parseDeliveryTime(payload.estimatedDeliveryAt),
-    };
-    return this.shipments.create(input);
+    return this.shipments.create(parseCreateShipment(body));
+  }
+
+  @Post('batch')
+  createBatch(@Body() body: unknown): ShipmentDetail[] {
+    if (!Array.isArray(body) || body.length < 1 || body.length > 50) {
+      throw new BadRequestException('Provide between 1 and 50 shipments.');
+    }
+    return this.shipments.createBatch(body.map(parseCreateShipment));
   }
 
   @Get()

@@ -570,6 +570,13 @@ one group per row and shares its fields and date conversion with the single
 shipment form. Editing a row clears the preview. This step keeps the draft in
 the component and does not submit requests.
 
+## Step 48: Save a bulk shipment draft
+
+Select **Save shipments** after previewing up to 50 rows. The
+`CreateShipmentsBatch` action tracks the save result. The API validates every
+row and writes the shipments and their initial history in one SQLite transaction.
+On failure the form keeps its values so you can retry.
+
 ## Verification
 
 ```sh

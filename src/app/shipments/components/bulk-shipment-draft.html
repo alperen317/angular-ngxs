@@ -6,14 +6,14 @@
       @if (invalidDeliveryRows().includes(index)) {
         <p class="draft-error" role="alert">Choose a future delivery date and time.</p>
       }
-      <button mat-button type="button" [disabled]="rows.length === 1"
+      <button mat-button type="button" [disabled]="saving() || rows.length === 1"
         [attr.aria-label]="'Remove shipment ' + (index + 1)" (click)="removeRow(index)">Remove row</button>
     </fieldset>
   }
   <div class="draft-actions">
-    <button mat-stroked-button type="button" (click)="addRow()">Add row</button>
-    <button mat-flat-button type="submit">Preview draft</button>
-    <button mat-button type="button" (click)="closed.emit()">Cancel</button>
+    <button mat-stroked-button type="button" [disabled]="saving() || rows.length === maxRows" (click)="addRow()">Add row</button>
+    <button mat-stroked-button type="submit" [disabled]="saving()">Preview draft</button>
+    <button mat-button type="button" [disabled]="saving()" (click)="closed.emit()">Cancel</button>
   </div>
 </form>
 
@@ -27,5 +27,11 @@
           {{ shipment.estimatedDeliveryAt | shipmentDateTime }} (UTC+3)</li>
       }
     </ol>
+    @if (saveError()) {
+      <p class="draft-error" role="alert">The shipments could not be saved. Try again.</p>
+    }
+    <button mat-flat-button type="button" [disabled]="saving()" (click)="save()">
+      {{ saving() ? 'Saving shipments…' : 'Save shipments' }}
+    </button>
   </section>
 }

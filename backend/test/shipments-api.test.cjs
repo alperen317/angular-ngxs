@@ -24,6 +24,36 @@ async function start(t) {
   return { server, get, write };
 }
 
+test('creates all batch rows with history or rolls back the whole batch', async (t) => {
+  const { server, get, write } = await start(t);
+  const first = {
+    originWarehouseId: 'warehouse-1',
+    destinationCity: 'Ankara',
+    estimatedDeliveryAt: new Date(Date.now() + 86_400_000).toISOString(),
+  };
+  const second = { ...first, destinationCity: 'Bursa' };
+  assert.equal((await write('POST', '/batch', [first, { ...second, originWarehouseId: 'bad' }])).status, 400);
+  assert.equal((await get()).total, 4);
+
+  const database = new Database(server.databasePath);
+  try {
+    database.exec(`CREATE TRIGGER reject_batch_row BEFORE INSERT ON shipments
+      WHEN NEW.destination_city = 'Bursa' BEGIN SELECT RAISE(ABORT, 'batch test'); END`);
+    assert.equal((await write('POST', '/batch', [first, second])).status, 500);
+    assert.equal((await get()).total, 4);
+    database.exec('DROP TRIGGER reject_batch_row');
+  } finally {
+    database.close();
+  }
+
+  const response = await write('POST', '/batch', [first, second]);
+  assert.equal(response.status, 201);
+  const saved = await response.json();
+  assert.deepEqual(saved.map((row) => row.destinationCity), ['Ankara', 'Bursa']);
+  assert.deepEqual(saved.map((row) => row.history[0].toStatus), ['PREPARING', 'PREPARING']);
+  assert.equal((await get()).total, 6);
+});
+
 test('applies delivery and warehouse filters before counting and paging', async (t) => {
   const { server, get } = await start(t);
   const database = new Database(server.databasePath);

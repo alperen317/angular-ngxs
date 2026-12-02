@@ -15,6 +15,16 @@ export class ResetShipmentCreation {
   static readonly type = '[Shipments] Reset Shipment Creation';
 }
 
+export class CreateShipmentsBatch {
+  static readonly type = '[Shipments] Create Shipments Batch';
+
+  constructor(public readonly inputs: readonly CreateShipmentInput[]) {}
+}
+
+export class ResetBatchCreation {
+  static readonly type = '[Shipments] Reset Batch Creation';
+}
+
 export class SetStatusFilter {
   static readonly type = '[Shipments] Set Status Filter';
 

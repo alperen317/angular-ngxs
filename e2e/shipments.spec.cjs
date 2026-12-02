@@ -47,7 +47,7 @@ test('creates and edits a shipment through the Angular forms', async ({ page }) 
     .toHaveCount(1);
 });
 
-test('validates bulk draft rows and previews them without saving', async ({ page }) => {
+test('validates bulk rows, preserves them on failure, and saves them after retry', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Bulk draft' }).click();
   const draft = page.getByRole('region', { name: 'Bulk shipment draft' });
@@ -78,6 +78,17 @@ test('validates bulk draft rows and previews them without saving', async ({ page
   await draft.getByRole('textbox', { name: 'Destination city' }).first().fill('Izmir');
   await expect(preview).toHaveCount(0);
   expect(writes).toBe(0);
+
+  await page.route('**/api/shipments/batch', (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await previewButton.click();
+  const save = preview.getByRole('button', { name: 'Save shipments' });
+  await save.click();
+  await expect(preview.getByRole('alert')).toContainText('The shipments could not be saved');
+  await expect(draft.getByRole('textbox', { name: 'Destination city' }).first()).toHaveValue('Izmir');
+  await save.click();
+  await expect(draft).toHaveCount(0);
+  await expect(page.getByText('2 shipments saved.', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Shipments pagination')).toContainText('1 – 6 of 6');
 });
 
 test('shows an optimistic status and rolls it back after a network error', async ({ page }) => {

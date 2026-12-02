@@ -20,6 +20,10 @@ export class ShipmentsService {
     return this.http.post<ShipmentDetail>('/api/shipments', input);
   }
 
+  createBatch(inputs: readonly CreateShipmentInput[]): Observable<readonly ShipmentDetail[]> {
+    return this.http.post<readonly ShipmentDetail[]>('/api/shipments/batch', inputs);
+  }
+
   getById(id: string): Observable<ShipmentDetail> {
     return this.http.get<ShipmentDetail>(`/api/shipments/${encodeURIComponent(id)}`);
   }
