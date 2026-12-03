@@ -24,7 +24,9 @@ const allowedNextStatuses: Readonly<Record<ShipmentStatus, readonly ShipmentStat
 
 const shipmentColumns = `
   id, tracking_number AS trackingNumber, origin_warehouse_id AS originWarehouseId,
-  destination_city AS destinationCity, estimated_delivery_at AS estimatedDeliveryAt, status
+  destination_city AS destinationCity, estimated_delivery_at AS estimatedDeliveryAt, status,
+  destination_address AS destinationAddress, destination_latitude AS destinationLatitude,
+  destination_longitude AS destinationLongitude
 `;
 
 const overdueCondition = `status != @deliveredStatus
@@ -64,16 +66,16 @@ type StoredShipment = Shipment & Pick<ShipmentDetail, 'archivedAt' | 'version'>;
 export class ShipmentsService implements OnModuleDestroy {
   private readonly database = openShipmentDatabase();
   private readonly selectWarehouses = this.database.prepare<[], Warehouse>(
-    'SELECT id, label, location FROM warehouses ORDER BY label, id',
+    'SELECT id, label, location, latitude, longitude FROM warehouses ORDER BY label, id',
   );
   private readonly findWarehouse = this.database.prepare<[string], { id: string }>(
     'SELECT id FROM warehouses WHERE id = ?',
   );
   private readonly insertWarehouse = this.database.prepare<Warehouse>(
-    'INSERT INTO warehouses (id, label, location) VALUES (@id, @label, @location) ON CONFLICT(label) DO NOTHING',
+    'INSERT INTO warehouses (id, label, location, latitude, longitude) VALUES (@id, @label, @location, @latitude, @longitude) ON CONFLICT(label) DO NOTHING',
   );
-  private readonly saveWarehouseLocation = this.database.prepare<[string, string], Warehouse>(
-    'UPDATE warehouses SET location = ? WHERE id = ? RETURNING id, label, location',
+  private readonly saveWarehouseLocation = this.database.prepare<[string, number | null, number | null, string], Warehouse>(
+    'UPDATE warehouses SET location = ?, latitude = ?, longitude = ? WHERE id = ? RETURNING id, label, location, latitude, longitude',
   );
 
   listWarehouses(): Warehouse[] {
@@ -82,16 +84,16 @@ export class ShipmentsService implements OnModuleDestroy {
 
   readonly warehouseExists = (id: string): boolean => !!this.findWarehouse.get(id);
 
-  createWarehouse(label: string, location: string): Warehouse {
-    const warehouse = { id: `warehouse-${randomUUID()}`, label, location };
+  createWarehouse(label: string, location: string, latitude: number | null, longitude: number | null): Warehouse {
+    const warehouse = { id: `warehouse-${randomUUID()}`, label, location, latitude, longitude };
     if (this.insertWarehouse.run(warehouse).changes === 0) {
       throw new ConflictException('A warehouse with this name already exists.');
     }
     return warehouse;
   }
 
-  updateWarehouseLocation(id: string, location: string): Warehouse {
-    const warehouse = this.saveWarehouseLocation.get(location, id);
+  updateWarehouseLocation(id: string, location: string, latitude: number | null, longitude: number | null): Warehouse {
+    const warehouse = this.saveWarehouseLocation.get(location, latitude, longitude, id);
     if (!warehouse) throw new NotFoundException('Warehouse not found.');
     return warehouse;
   }
@@ -130,6 +132,14 @@ export class ShipmentsService implements OnModuleDestroy {
        estimated_delivery_at = @estimatedDeliveryAt, version = version + 1
      WHERE id = @id`,
   );
+  private readonly saveDestination = this.database.prepare<[string | null, number | null, number | null, string]>(
+    'UPDATE shipments SET destination_address = ?, destination_latitude = ?, destination_longitude = ? WHERE id = ?',
+  );
+
+  private writeDestination(shipment: StoredShipment): void {
+    this.saveDestination.run(shipment.destinationAddress ?? null, shipment.destinationLatitude ?? null,
+      shipment.destinationLongitude ?? null, shipment.id);
+  }
   private readonly appendEvent = this.database.prepare<ShipmentStatusEvent & { shipmentId: string }>(
     insertStatusEvent,
   );
@@ -155,6 +165,9 @@ export class ShipmentsService implements OnModuleDestroy {
     const position = this.nextPosition.get() ?? 1;
     const shipment: StoredShipment = {
       ...input,
+      destinationAddress: input.destinationAddress ?? null,
+      destinationLatitude: input.destinationLatitude ?? null,
+      destinationLongitude: input.destinationLongitude ?? null,
       id: `shipment-${randomUUID()}`,
       trackingNumber: `SHP-${20_000 + position}`,
       status: shipmentStatuses.PREPARING,
@@ -168,6 +181,7 @@ export class ShipmentsService implements OnModuleDestroy {
       changedAt: new Date().toISOString(),
     };
     this.saveShipment.run(shipment);
+    if (shipment.destinationLatitude !== null) this.writeDestination(shipment);
     this.appendEvent.run({ ...event, shipmentId: shipment.id });
     return { ...shipment, history: [event] };
   }
@@ -198,6 +212,7 @@ export class ShipmentsService implements OnModuleDestroy {
 
       const shipment = { ...current, ...changes };
       this.saveDetails.run(shipment);
+      this.writeDestination(shipment);
       return { ...shipment, version: current.version + 1, history: this.selectHistory.all(id) };
     },
   ).immediate;

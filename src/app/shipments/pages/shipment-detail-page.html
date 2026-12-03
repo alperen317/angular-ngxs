@@ -79,7 +79,13 @@
           <dl class="shipment-facts">
             <div>
               <dt>Destination city</dt>
-              <dd>{{ shipment.destinationCity }}</dd>
+              <dd>
+                {{ shipment.destinationCity }}
+                @if (shipment.destinationAddress; as address) { <br /><small>{{ address }}</small> }
+                @if (shipment.destinationLatitude != null && shipment.destinationLongitude != null) {
+                  <br /><small>{{ shipment.destinationLatitude }}, {{ shipment.destinationLongitude }}</small>
+                }
+              </dd>
             </div>
             <div>
               <dt>Origin warehouse</dt>

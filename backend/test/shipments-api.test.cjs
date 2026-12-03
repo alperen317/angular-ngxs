@@ -207,6 +207,10 @@ test('upgrades a version 2 database without losing archived records or history',
     database.exec(`
       BEGIN IMMEDIATE;
       ALTER TABLE shipments DROP COLUMN version;
+      ALTER TABLE shipments DROP COLUMN destination_address;
+      ALTER TABLE shipments DROP COLUMN destination_latitude;
+      ALTER TABLE shipments DROP COLUMN destination_longitude;
+      DROP TABLE warehouses;
       PRAGMA user_version = 2;
       COMMIT;
     `);

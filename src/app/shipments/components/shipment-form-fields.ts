@@ -7,6 +7,7 @@ import { MatSelectModule } from '@angular/material/select';
 
 import type { CreateShipmentInput } from '../shipment.model';
 import { ShipmentsService } from '../data-access/shipments.service';
+import { LocationPickerButton, type ChosenLocation } from './location-picker';
 import { deliveryLocalMinute, isoDayFromCalendarDate, shipmentCalendarProviders } from '../shipment-date';
 
 export function createShipmentForm() {
@@ -16,6 +17,7 @@ export function createShipmentForm() {
       nonNullable: true,
       validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(80)],
     }),
+    destinationPoint: new FormControl<ChosenLocation | null>(null),
     deliveryDate: new FormControl<Date | null>(null, Validators.required),
     deliveryTime: new FormControl('', {
       nonNullable: true,
@@ -28,7 +30,7 @@ export function readShipmentDraft(
   form: ReturnType<typeof createShipmentForm>,
   previousDelivery?: string,
 ): CreateShipmentInput | null {
-  const { originWarehouseId, destinationCity, deliveryDate, deliveryTime } = form.getRawValue();
+  const { originWarehouseId, destinationCity, destinationPoint, deliveryDate, deliveryTime } = form.getRawValue();
   const localMinute = `${isoDayFromCalendarDate(deliveryDate)}T${deliveryTime}`;
   let delivery = previousDelivery;
   if (!delivery || localMinute !== deliveryLocalMinute(delivery)) {
@@ -38,12 +40,19 @@ export function readShipmentDraft(
     }
     delivery = next.toISOString();
   }
-  return { originWarehouseId, destinationCity: destinationCity.trim(), estimatedDeliveryAt: delivery };
+  return {
+    originWarehouseId, destinationCity: destinationCity.trim(), estimatedDeliveryAt: delivery,
+    ...(destinationPoint && {
+      destinationAddress: destinationPoint.address || null,
+      destinationLatitude: destinationPoint.latitude,
+      destinationLongitude: destinationPoint.longitude,
+    }),
+  };
 }
 
 @Component({
   selector: 'app-shipment-form-fields',
-  imports: [ReactiveFormsModule, MatDatepickerModule, MatFormFieldModule, MatInputModule, MatSelectModule],
+  imports: [ReactiveFormsModule, MatDatepickerModule, MatFormFieldModule, MatInputModule, MatSelectModule, LocationPickerButton],
   providers: shipmentCalendarProviders,
   templateUrl: './shipment-form-fields.html',
   styleUrl: './shipment-form-fields.scss',
@@ -52,4 +61,11 @@ export function readShipmentDraft(
 export class ShipmentFormFields {
   readonly group = input.required<ReturnType<typeof createShipmentForm>>();
   protected readonly warehouses = inject(ShipmentsService).warehouses;
+
+  protected chooseDestination(point: ChosenLocation | null): void {
+    const controls = this.group().controls;
+    if (point?.city) controls.destinationCity.setValue(point.city.slice(0, 80));
+    controls.destinationPoint.setValue(point ? { ...point, address: point.address.slice(0, 200) } : null);
+    controls.destinationPoint.markAsDirty();
+  }
 }

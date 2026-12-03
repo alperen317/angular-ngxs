@@ -23,6 +23,7 @@ import {
   type UpdateShipmentDetailsInput,
 } from './shipment.model';
 import { ShipmentsService } from './shipments.service';
+import { searchPublicPlaces } from './place-search';
 
 function readShipmentPayload(body: unknown): Record<string, unknown> {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
@@ -33,6 +34,22 @@ function readShipmentPayload(body: unknown): Record<string, unknown> {
 }
 
 type WarehouseLookup = (id: string) => boolean;
+
+function parseCoordinates(latitude: unknown, longitude: unknown): [number | null, number | null] {
+  if (latitude == null && longitude == null) return [null, null];
+  if (typeof latitude !== 'number' || typeof longitude !== 'number' ||
+    !(Math.abs(latitude) <= 90) || !(Math.abs(longitude) <= 180)) {
+    throw new BadRequestException('Enter a valid latitude and longitude.');
+  }
+  return [latitude, longitude];
+}
+
+function parseDestination(payload: Record<string, unknown>): Partial<CreateShipmentInput> {
+  if (!['destinationAddress', 'destinationLatitude', 'destinationLongitude'].some((key) => key in payload)) return {};
+  const [destinationLatitude, destinationLongitude] = parseCoordinates(payload.destinationLatitude, payload.destinationLongitude);
+  const destinationAddress = payload.destinationAddress == null ? null : parseWarehouseLocation(payload.destinationAddress);
+  return { destinationAddress, destinationLatitude, destinationLongitude };
+}
 
 function parseWarehouseLocation(input: unknown): string {
   const location = typeof input === 'string' ? input.trim() : '';
@@ -48,6 +65,7 @@ function parseCreateShipment(body: unknown, exists: WarehouseLookup): CreateShip
     originWarehouseId: parseWarehouse(payload.originWarehouseId, exists),
     destinationCity: parseCity(payload.destinationCity),
     estimatedDeliveryAt: parseDeliveryTime(payload.estimatedDeliveryAt),
+    ...parseDestination(payload),
   };
 }
 
@@ -109,12 +127,17 @@ function parseOptionalFlag(input: unknown, parameter: string): boolean {
 function parseDetailsPatch(body: unknown, exists: WarehouseLookup): UpdateShipmentDetailsInput {
   const payload = readShipmentPayload(body);
   const fields = Object.keys(payload);
-  const editableFields = ['originWarehouseId', 'destinationCity', 'estimatedDeliveryAt'];
+  const editableFields = ['originWarehouseId', 'destinationCity', 'estimatedDeliveryAt',
+    'destinationAddress', 'destinationLatitude', 'destinationLongitude'];
   if (!fields.length || fields.some((field) => !editableFields.includes(field))) {
     throw new BadRequestException('Provide at least one editable shipment field.');
   }
 
   return {
+    ...(payload.destinationCity !== undefined && !('destinationLatitude' in payload) && {
+      destinationAddress: null, destinationLatitude: null, destinationLongitude: null,
+    }),
+    ...parseDestination(payload),
     ...('originWarehouseId' in payload && {
       originWarehouseId: parseWarehouse(payload.originWarehouseId, exists),
     }),
@@ -147,6 +170,14 @@ export class ShipmentsController {
     return this.shipments.listWarehouses();
   }
 
+  @Get('places')
+  searchPlaces(@Query('q') query: unknown) {
+    if (typeof query !== 'string' || query.trim().length < 3 || query.trim().length > 120) {
+      throw new BadRequestException('Enter a place name between 3 and 120 characters.');
+    }
+    return searchPublicPlaces(query.trim());
+  }
+
   @Post('warehouses')
   createWarehouse(@Body() body: unknown): Warehouse {
     const payload = readShipmentPayload(body);
@@ -154,12 +185,15 @@ export class ShipmentsController {
     if (!label || label.length > 80) {
       throw new BadRequestException('Enter a warehouse name of up to 80 characters.');
     }
-    return this.shipments.createWarehouse(label, parseWarehouseLocation(payload.location));
+    return this.shipments.createWarehouse(label, parseWarehouseLocation(payload.location),
+      ...parseCoordinates(payload.latitude, payload.longitude));
   }
 
   @Patch('warehouses/:id')
   updateWarehouseLocation(@Param('id') id: string, @Body() body: unknown): Warehouse {
-    return this.shipments.updateWarehouseLocation(id, parseWarehouseLocation(readShipmentPayload(body).location));
+    const payload = readShipmentPayload(body);
+    return this.shipments.updateWarehouseLocation(id, parseWarehouseLocation(payload.location),
+      ...parseCoordinates(payload.latitude, payload.longitude));
   }
 
   @Get()

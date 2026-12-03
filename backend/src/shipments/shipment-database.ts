@@ -62,7 +62,7 @@ export function openShipmentDatabase(
     database.function('lower_city', { deterministic: true }, (city) => String(city).toLowerCase());
     database.transaction(() => {
       const version = database.pragma('user_version', { simple: true });
-      if (version === 4) {
+      if (version === 5) {
         return;
       }
       if (version === 1) {
@@ -71,7 +71,7 @@ export function openShipmentDatabase(
       if (version === 1 || version === 2) {
         database.exec('ALTER TABLE shipments ADD COLUMN version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1)');
       }
-      if (![0, 1, 2, 3].includes(Number(version))) {
+      if (![0, 1, 2, 3, 4].includes(Number(version))) {
         throw new Error(`Unsupported shipment database schema version: ${version}.`);
       }
 
@@ -93,7 +93,14 @@ export function openShipmentDatabase(
         INSERT OR IGNORE INTO warehouses VALUES
           ('warehouse-1', 'Warehouse 1', NULL), ('warehouse-2', 'Warehouse 2', NULL);
       `);
-      database.pragma('user_version = 4');
+      database.exec(`
+        ALTER TABLE warehouses ADD COLUMN latitude REAL;
+        ALTER TABLE warehouses ADD COLUMN longitude REAL;
+        ALTER TABLE shipments ADD COLUMN destination_address TEXT;
+        ALTER TABLE shipments ADD COLUMN destination_latitude REAL;
+        ALTER TABLE shipments ADD COLUMN destination_longitude REAL;
+      `);
+      database.pragma('user_version = 5');
     }).immediate();
     return database;
   } catch (error) {

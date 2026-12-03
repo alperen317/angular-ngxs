@@ -83,6 +83,47 @@ test('adds a warehouse with a location and uses it after reload', async ({ page 
   await expect(page.getByRole('region', { name: 'Overview', exact: true })).toContainText('Üsküdar, İstanbul');
 });
 
+test('chooses warehouse and destination locations on the map and persists both pins', async ({ page }) => {
+  await page.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({ status: 204 }));
+  await page.route('**/api/shipments/places?q=Ankara', (route) => route.fulfill({
+    json: [{ address: 'Ankara public square', city: 'Ankara', latitude: 39.92, longitude: 32.85 }],
+  }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Add warehouse' }).click();
+  const warehouseForm = page.getByRole('region', { name: 'Add warehouse' });
+  await warehouseForm.getByLabel('Warehouse name').fill('Map Hub');
+  await warehouseForm.getByRole('button', { name: 'Choose warehouse on map' }).click();
+  const picker = page.getByRole('dialog');
+  await expect(picker.getByRole('button', { name: 'Use map center' })).toBeEnabled();
+  await picker.getByRole('region', { name: 'Location map' }).click({ position: { x: 110, y: 100 } });
+  await picker.getByRole('button', { name: 'Use location' }).click();
+  await warehouseForm.getByRole('button', { name: 'Save warehouse' }).click();
+  await expect(page.getByText(/Warehouse Map Hub added/)).toBeVisible();
+  const warehouses = await (await page.request.get('/api/shipments/warehouses')).json();
+  const warehouse = warehouses.find((row) => row.label === 'Map Hub');
+  expect(warehouse.latitude).toEqual(expect.any(Number));
+  expect(warehouse.longitude).toEqual(expect.any(Number));
+
+  await page.getByRole('button', { name: 'New shipment' }).click();
+  const form = page.getByRole('region', { name: 'Create shipment' });
+  await chooseOption(page, form.getByRole('combobox', { name: 'Origin warehouse' }), 'Map Hub');
+  await form.getByRole('button', { name: 'Choose destination on map' }).click();
+  await picker.getByRole('textbox', { name: 'Search public places' }).fill('Ankara');
+  await picker.getByRole('button', { name: 'Search', exact: true }).click();
+  await picker.getByRole('button', { name: 'Ankara public square' }).click();
+  await picker.getByRole('button', { name: 'Use location' }).click();
+  await expect(form.getByRole('textbox', { name: 'Destination city' })).toHaveValue('Ankara');
+  await form.getByLabel('Delivery date (UTC+3)').fill('15.01.2099');
+  await form.getByLabel('Delivery time (UTC+3)').fill('14:30');
+  await form.getByRole('button', { name: 'Create shipment' }).click();
+  await page.getByRole('status').filter({ hasText: 'was created' }).getByRole('link').click();
+  await expect(page).toHaveURL(/\/shipments\/shipment-/);
+  await page.reload();
+  const overview = page.getByRole('region', { name: 'Overview', exact: true });
+  await expect(overview).toContainText('Ankara public square');
+  await expect(overview).toContainText('39.92, 32.85');
+});
+
 test('validates bulk rows, preserves them on failure, and saves them after retry', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Bulk draft' }).click();

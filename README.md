@@ -584,6 +584,19 @@ or street address. SQLite stores the warehouse and the shipment forms, warehouse
 filter, and overdue chart use the updated catalog. Expand **Existing warehouses**
 in the form to add or edit the location of an existing warehouse.
 
+## Step 50: Pin warehouse and destination locations
+
+Use **Choose warehouse on map** in the warehouse form or **Choose destination
+on map** in any shipment form. Search for public places and select a result,
+click the map, or move the map and use its center. A destination found by search
+can fill the city when the provider returns one. You can also enter the city or
+warehouse location manually. SQLite stores the selected address and coordinates.
+
+The demo uses Leaflet and OpenStreetMap tiles. Public-place queries use
+Nominatim on explicit submission, through a throttled backend endpoint.
+Set `SHIPMENT_GEOCODER_URL` to a compatible search endpoint for another deployment.
+Use a map pin and manual address entry for private addresses.
+
 ## Verification
 
 ```sh

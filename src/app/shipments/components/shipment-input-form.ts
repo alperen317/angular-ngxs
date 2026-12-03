@@ -32,6 +32,10 @@ export class ShipmentInputForm {
       this.form.reset({
         originWarehouseId: initial?.originWarehouseId ?? '',
         destinationCity: initial?.destinationCity ?? '',
+        destinationPoint: initial?.destinationLatitude != null && initial.destinationLongitude != null
+          ? { address: initial.destinationAddress ?? '', latitude: initial.destinationLatitude,
+              longitude: initial.destinationLongitude }
+          : null,
         deliveryDate: calendarDateFromIsoDay(date),
         deliveryTime: time ?? '',
       });

@@ -28,13 +28,13 @@ export class ShipmentsService {
       .pipe(tap((warehouses) => this.rememberWarehouses(warehouses)));
   }
 
-  createWarehouse(label: string, location: string): Observable<Warehouse> {
-    return this.http.post<Warehouse>('/api/shipments/warehouses', { label, location })
+  createWarehouse(label: string, location: string, latitude?: number, longitude?: number): Observable<Warehouse> {
+    return this.http.post<Warehouse>('/api/shipments/warehouses', { label, location, latitude, longitude })
       .pipe(tap((warehouse) => this.rememberWarehouses([warehouse])));
   }
 
-  updateWarehouseLocation(id: string, location: string): Observable<Warehouse> {
-    return this.http.patch<Warehouse>(`/api/shipments/warehouses/${encodeURIComponent(id)}`, { location })
+  updateWarehouseLocation(id: string, location: string, latitude?: number, longitude?: number): Observable<Warehouse> {
+    return this.http.patch<Warehouse>(`/api/shipments/warehouses/${encodeURIComponent(id)}`, { location, latitude, longitude })
       .pipe(tap((warehouse) => this.rememberWarehouses([warehouse])));
   }
 

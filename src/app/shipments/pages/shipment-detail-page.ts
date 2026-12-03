@@ -148,6 +148,13 @@ export class ShipmentDetailPage {
       ...(draft.destinationCity !== original.destinationCity && {
         destinationCity: draft.destinationCity,
       }),
+      ...((draft.destinationLatitude ?? null) !== (original.destinationLatitude ?? null) ||
+          (draft.destinationLongitude ?? null) !== (original.destinationLongitude ?? null) ||
+          (draft.destinationAddress ?? null) !== (original.destinationAddress ?? null) ? {
+        destinationLatitude: draft.destinationLatitude ?? null,
+        destinationLongitude: draft.destinationLongitude ?? null,
+        destinationAddress: draft.destinationAddress ?? null,
+      } : {}),
       ...(draft.estimatedDeliveryAt !== original.estimatedDeliveryAt && {
         estimatedDeliveryAt: draft.estimatedDeliveryAt,
       }),

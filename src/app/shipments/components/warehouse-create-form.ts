@@ -8,10 +8,11 @@ import { MatInputModule } from '@angular/material/input';
 
 import { ShipmentsService } from '../data-access/shipments.service';
 import type { Warehouse } from '../shipment.model';
+import { LocationPickerButton, type ChosenLocation } from './location-picker';
 
 @Component({
   selector: 'app-warehouse-create-form',
-  imports: [ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, LocationPickerButton],
   template: `
     <form [formGroup]="form" (ngSubmit)="save()">
       <div class="fields">
@@ -27,6 +28,8 @@ import type { Warehouse } from '../shipment.model';
           <mat-error>Enter a warehouse location.</mat-error>
         </mat-form-field>
       </div>
+      <app-location-picker-button label="Choose warehouse on map" [initial]="point()" [disabled]="saving()"
+        (chosen)="chooseLocation($event)" />
       @if (error(); as message) {
         <p role="alert">{{ message }}</p>
       }
@@ -73,6 +76,7 @@ export class WarehouseCreateForm {
   protected readonly warehouses = this.api.warehouses;
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly point = signal<ChosenLocation | null>(null);
   protected readonly form = new FormGroup({
     label: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(80)] }),
     location: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(200)] }),
@@ -82,8 +86,19 @@ export class WarehouseCreateForm {
     effect(() => {
       const warehouse = this.editing();
       this.form.reset({ label: warehouse?.label ?? '', location: warehouse?.location ?? '' });
+      this.point.set(warehouse?.latitude != null && warehouse.longitude != null
+        ? { address: warehouse.location ?? '', latitude: warehouse.latitude, longitude: warehouse.longitude }
+        : null);
       this.error.set(null);
     });
+  }
+
+  protected chooseLocation(point: ChosenLocation | null): void {
+    this.point.set(point);
+    if (point) {
+      this.form.controls.location.setValue(point.address.slice(0, 200) ||
+        this.form.controls.location.value || `${point.latitude}, ${point.longitude}`);
+    }
   }
 
   protected save(): void {
@@ -95,9 +110,10 @@ export class WarehouseCreateForm {
     this.saving.set(true);
     this.form.disable();
     const warehouse = this.editing();
+    const point = this.point();
     const request = warehouse
-      ? this.api.updateWarehouseLocation(warehouse.id, location.trim())
-      : this.api.createWarehouse(label.trim(), location.trim());
+      ? this.api.updateWarehouseLocation(warehouse.id, location.trim(), point?.latitude, point?.longitude)
+      : this.api.createWarehouse(label.trim(), location.trim(), point?.latitude, point?.longitude);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (warehouse) => this.created.emit(warehouse),
       error: (error: unknown) => {

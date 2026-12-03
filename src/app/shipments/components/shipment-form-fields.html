@@ -10,7 +10,8 @@
     </mat-form-field>
     <mat-form-field appearance="outline" floatLabel="always">
       <mat-label>Destination city</mat-label>
-      <input matInput formControlName="destinationCity" maxlength="80" required />
+      <input matInput formControlName="destinationCity" maxlength="80" required
+        (input)="group().controls.destinationPoint.setValue(null)" />
       <mat-error>Enter a destination city.</mat-error>
     </mat-form-field>
     <mat-form-field appearance="outline" floatLabel="always">
@@ -27,3 +28,6 @@
       <mat-error>Enter a 24-hour time as HH:mm.</mat-error>
     </mat-form-field>
   </div>
+  <app-location-picker-button label="Choose destination on map"
+    [initial]="group().controls.destinationPoint.value" [disabled]="group().disabled"
+    (chosen)="chooseDestination($event)" />

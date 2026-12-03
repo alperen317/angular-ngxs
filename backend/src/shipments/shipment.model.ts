@@ -12,6 +12,9 @@ export interface Shipment {
   readonly trackingNumber: string;
   readonly originWarehouseId: string;
   readonly destinationCity: string;
+  readonly destinationAddress?: string | null;
+  readonly destinationLatitude?: number | null;
+  readonly destinationLongitude?: number | null;
   readonly estimatedDeliveryAt: string;
   readonly status: ShipmentStatus;
 }
@@ -32,6 +35,7 @@ export interface ShipmentDetail extends Shipment {
 export type CreateShipmentInput = Pick<
   Shipment,
   'originWarehouseId' | 'destinationCity' | 'estimatedDeliveryAt'
+  | 'destinationAddress' | 'destinationLatitude' | 'destinationLongitude'
 >;
 
 export type UpdateShipmentDetailsInput = Partial<CreateShipmentInput>;
@@ -49,6 +53,8 @@ export interface Warehouse {
   readonly id: string;
   readonly label: string;
   readonly location: string | null;
+  readonly latitude?: number | null;
+  readonly longitude?: number | null;
 }
 
 export interface ShipmentSummary {
