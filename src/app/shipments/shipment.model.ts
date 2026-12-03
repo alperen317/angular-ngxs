@@ -22,6 +22,7 @@ export interface ShipmentDeliveryFilters {
   readonly deliveryFrom?: string;
   readonly deliveryTo?: string;
   readonly overdue?: boolean;
+  readonly dueToday?: boolean;
 }
 
 export function sameShipmentDeliveryFields(a: ShipmentDeliveryFilters, b: ShipmentDeliveryFilters): boolean {
@@ -33,6 +34,7 @@ export interface Shipment {
   readonly id: string;
   readonly trackingNumber: string;
   readonly originWarehouseId: string;
+  readonly originWarehouse?: Warehouse | null;
   readonly destinationCity: string;
   readonly destinationAddress?: string | null;
   readonly destinationLatitude?: number | null;
@@ -75,4 +77,5 @@ export interface ShipmentSummary {
   readonly counts: Readonly<Record<ShipmentStatus, number>>;
   readonly overdue: number;
   readonly overdueByWarehouse?: Readonly<Partial<Record<string, number>>>;
+  readonly priority?: { readonly overdue: number; readonly dueToday: number };
 }

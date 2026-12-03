@@ -76,11 +76,14 @@ test('applies delivery and warehouse filters before counting and paging', async 
     counts: { PREPARING: 0, IN_TRANSIT: 0, DELAYED: 1, DELIVERED: 1 },
     overdue: 1,
     overdueByWarehouse: { 'warehouse-2': 1 },
+    priority: { overdue: 1, dueToday: 0 },
   });
   assert.deepEqual(second.summary, first.summary);
   const delivered = await get(`${bounds}&status=DELIVERED`);
   assert.equal(delivered.total, 1);
-  assert.deepEqual(delivered.summary, { ...first.summary, overdueByWarehouse: {} });
+  assert.deepEqual(delivered.summary, {
+    ...first.summary, overdueByWarehouse: {}, priority: { overdue: 0, dueToday: 0 },
+  });
   assert.deepEqual(first.items.map(({ id }) => id), ['shipment-102']);
   assert.deepEqual(second.items.map(({ id }) => id), ['shipment-104']);
 
@@ -90,6 +93,7 @@ test('applies delivery and warehouse filters before counting and paging', async 
     counts: { PREPARING: 0, IN_TRANSIT: 1, DELAYED: 0, DELIVERED: 0 },
     overdue: 1,
     overdueByWarehouse: { 'warehouse-1': 1 },
+    priority: { overdue: 1, dueToday: 0 },
   });
   const warehouseScope = await get('?overdue=true&warehouseId=warehouse-2&pageSize=1');
   assert.equal(warehouseScope.total, 1);
@@ -97,6 +101,28 @@ test('applies delivery and warehouse filters before counting and paging', async 
   assert.deepEqual(overdue.items.map(({ id }) => id), ['shipment-101']);
   assert.equal((await get('?overdue=true&status=DELIVERED')).total, 0);
   assert.equal((await get('?overdue=true&status=PREPARING')).total, 0);
+  const today = new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10);
+  const endOfDay = new Date(`${today}T23:59:59.999+03:00`).toISOString();
+  const priorityDb = new Database(server.databasePath);
+  try {
+    const estimate = priorityDb.prepare('UPDATE shipments SET estimated_delivery_at = ? WHERE id = ?');
+    estimate.run(endOfDay, 'shipment-101');
+    estimate.run(endOfDay, 'shipment-102');
+    estimate.run(endOfDay, 'shipment-103');
+  } finally {
+    priorityDb.close();
+  }
+  const dueToday = await get('?dueToday=true&pageSize=1');
+  assert.equal(dueToday.total, 2);
+  assert.deepEqual(dueToday.items.map(({ id }) => id), ['shipment-101']);
+  assert.deepEqual(dueToday.summary.priority, { overdue: 1, dueToday: 2 });
+  assert.deepEqual((await get('?dueToday=true&page=2&pageSize=1')).items.map(({ id }) => id), ['shipment-103']);
+  const otherPriority = await get('?overdue=true&pageSize=1');
+  assert.deepEqual(otherPriority.items.map(({ id }) => id), ['shipment-104']);
+  assert.deepEqual(otherPriority.summary.priority, dueToday.summary.priority);
+  assert.deepEqual((await get('?dueToday=true&warehouseId=warehouse-1')).summary.priority, {
+    overdue: 0, dueToday: 1,
+  });
   assert.equal((await fetch(`${server.url}/api/shipments?deliveryFrom=2026-02-30`)).status, 400);
   assert.equal((await fetch(`${server.url}/api/shipments?deliveryFrom=2000-01-02&deliveryTo=2000-01-01`)).status, 400);
 });

@@ -588,14 +588,24 @@ in the form to add or edit the location of an existing warehouse.
 
 Use **Choose warehouse on map** in the warehouse form or **Choose destination
 on map** in any shipment form. Search for public places and select a result,
-click the map, or move the map and use its center. A destination found by search
+click the map, or move the map and use its center. For a pin, reverse geocoding
+looks up a nearby place name while preserving the exact selected position. If
+there is no result, enter a name for the pin. A destination found by search
 can fill the city when the provider returns one. You can also enter the city or
 warehouse location manually. SQLite stores the selected address and coordinates.
 
 The demo uses Leaflet and OpenStreetMap tiles. Public-place queries use
 Nominatim on explicit submission, through a throttled backend endpoint.
-Set `SHIPMENT_GEOCODER_URL` to a compatible search endpoint for another deployment.
-Use a map pin and manual address entry for private addresses.
+Set `SHIPMENT_GEOCODER_URL` and `SHIPMENT_REVERSE_GEOCODER_URL` to compatible
+endpoints for another deployment.
+Manual address entry in the shipment and warehouse forms stays local to the
+application. Map searches and pin lookups use the configured public provider.
+
+## Shipment location data
+
+Each list item and shipment detail includes its destination address and coordinates
+when recorded. Its `originWarehouse` contains the current warehouse name, location,
+and coordinates. Older records can still have missing location fields.
 
 ## Verification
 

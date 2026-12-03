@@ -64,19 +64,36 @@
     </p>
   }
 
+  @let priority = priorities();
+  @if (priority.counts; as counts) {
+    <div class="shipment-priorities" role="group" aria-label="Delivery priorities (UTC+3)"
+      [attr.aria-busy]="loadStatus() === 'loading'">
+      <button class="priority-button" type="button" [attr.aria-pressed]="priority.active === 'overdue'"
+        (click)="togglePriority('overdue')"><span>Overdue</span>&ngsp;<strong>{{ loadStatus() === 'success' ? counts.overdue : '–' }}</strong></button>
+      <button class="priority-button" type="button" [attr.aria-pressed]="priority.active === 'dueToday'"
+        (click)="togglePriority('dueToday')"><span>Due today</span>&ngsp;<strong>{{ loadStatus() === 'success' ? counts.dueToday : '–' }}</strong></button>
+    </div>
+  }
+
   <div class="shipment-workspace">
     <div class="workspace-toolbar">
-      <div class="archive-filters" role="group" aria-label="Shipment archive filter">
-        <button mat-button type="button" [attr.aria-pressed]="!archived()"
-          (click)="updateArchiveQuery(false)">Active</button>
-        <button mat-button type="button" [attr.aria-pressed]="archived()"
-          (click)="updateArchiveQuery(true)">Archived</button>
+      <div class="scope-controls">
+        <div class="archive-filters" role="group" aria-label="Shipment archive filter">
+          <button mat-button type="button" [attr.aria-pressed]="!archived()"
+            (click)="updateArchiveQuery(false)">Active</button>
+          <button mat-button type="button" [attr.aria-pressed]="archived()"
+            (click)="updateArchiveQuery(true)">Archived</button>
+        </div>
+        <button mat-button type="button" aria-controls="shipment-overviews"
+          [attr.aria-expanded]="overviewExpanded()" (click)="toggleOverview()">
+          {{ overviewExpanded() ? 'Hide charts' : 'Show charts' }}
+        </button>
       </div>
 
       <div class="search-and-filters">
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="shipment-search">
           <mat-label>Search shipments</mat-label>
-          <input matInput type="search" placeholder="Tracking number or city"
+          <input #shipmentSearch matInput type="search" placeholder="Tracking number or city"
             [formControl]="searchControl" />
         </mat-form-field>
         <button mat-stroked-button type="button" aria-controls="shipment-filter-panel"
@@ -148,10 +165,13 @@
             <span aria-hidden="true">×</span>
           </button>
         }
+        @if (appliedFilters().length > 1) {
+          <button mat-button type="button" (click)="clearFilters(); shipmentSearch.focus()">Clear all</button>
+        }
       </div>
     }
 
-    <div class="shipment-overviews">
+    <div class="shipment-overviews" id="shipment-overviews" [hidden]="!overviewExpanded()">
       <app-shipment-operations (statusSelected)="updateStatusQuery($event)" />
       <app-warehouse-overdue-chart (warehouseSelected)="filterOverdueWarehouse($event)" />
     </div>
@@ -209,8 +229,17 @@
                   <a class="shipment-link" [routerLink]="['/shipments', shipment.id]"
                     queryParamsHandling="preserve">{{ shipment.trackingNumber }}</a>
                 </th>
-                <td>{{ shipment.destinationCity }}</td>
-                <td class="warehouse-column">{{ warehouseLabel(shipment.originWarehouseId) }}</td>
+                <td>
+                  <span class="destination-name">{{ shipment.destinationCity }}</span>
+                  @if (shipment.destinationAddress; as address) { <small>{{ address }}</small> }
+                  <time class="compact-delivery" [attr.datetime]="shipment.estimatedDeliveryAt">
+                    {{ shipment.estimatedDeliveryAt | shipmentDateTime }}
+                  </time>
+                </td>
+                <td class="warehouse-column">
+                  {{ shipment.originWarehouse?.label ?? warehouseLabel(shipment.originWarehouseId) }}
+                  @if (shipment.originWarehouse?.location; as location) { <small>{{ location }}</small> }
+                </td>
                 <td class="delivery-column">
                   <time [attr.datetime]="shipment.estimatedDeliveryAt">
                     {{ shipment.estimatedDeliveryAt | shipmentDateTime }}
@@ -224,7 +253,10 @@
           </tbody>
         </table>
       } @else if (loadStatus() === 'success' && appliedFilters().length) {
-        <p class="list-message" role="status">No shipments match your search or filters.</p>
+        <div class="list-message">
+          <p role="status">No shipments match your search or filters.</p>
+          <button mat-stroked-button type="button" (click)="clearFilters(); shipmentSearch.focus()">Clear filters</button>
+        </div>
       } @else if (loadStatus() === 'success') {
         <p class="list-message" role="status">{{ archived() ? 'No archived shipments yet.' : 'No active shipments yet.' }}</p>
       }

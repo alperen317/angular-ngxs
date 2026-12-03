@@ -98,6 +98,16 @@ export class ShipmentsState {
     return summary?.overdueByWarehouse ?? null;
   }
 
+  @Selector([ShipmentsState.summary, ShipmentsState.deliveryFilters])
+  static priorities(summary: ShipmentSummary | null, delivery: ShipmentDeliveryFilters) {
+    const active: 'overdue' | 'dueToday' | null =
+      delivery.overdue ? 'overdue' : delivery.dueToday ? 'dueToday' : null;
+    return {
+      counts: summary?.priority ?? null,
+      active,
+    };
+  }
+
   @Selector()
   static selectedStatus(state: ShipmentsStateModel): ShipmentStatus | null {
     return state.selectedStatus;
@@ -192,7 +202,8 @@ export class ShipmentsState {
     const previous = ctx.getState();
     const scopeChanged = previous.archived !== archived ||
       !sameShipmentDeliveryFields(previous.delivery, delivery) ||
-      !!previous.delivery.overdue !== !!delivery.overdue;
+      !!previous.delivery.overdue !== !!delivery.overdue ||
+      !!previous.delivery.dueToday !== !!delivery.dueToday;
     ctx.patchState({
       archived,
       delivery,

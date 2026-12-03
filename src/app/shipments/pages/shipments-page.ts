@@ -1,5 +1,6 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, isDevMode, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -53,7 +54,7 @@ const filterStatuses: readonly ShipmentStatus[] = [
   'DELIVERED',
 ];
 
-type FilterKey = 'status' | 'warehouseId' | 'deliveryFrom' | 'deliveryTo' | 'overdue' | 'q';
+type FilterKey = 'status' | 'warehouseId' | 'deliveryFrom' | 'deliveryTo' | 'overdue' | 'dueToday' | 'q';
 
 function readPositiveInteger(
   value: string | null,
@@ -113,7 +114,18 @@ export class ShipmentsPage {
   protected readonly warehouses = this.shipmentService.warehouses;
   protected readonly warehouseLabel = this.shipmentService.warehouseLabel;
   protected readonly deliveryFilters = this.store.selectSignal(ShipmentsState.deliveryFilters);
+  protected readonly priorities = this.store.selectSignal(ShipmentsState.priorities);
   protected readonly showFilters = signal(false);
+  private readonly breakpoints = inject(BreakpointObserver);
+  private readonly overviewBreakpoint = '(max-width: 62rem)';
+  private readonly compactOverview = toSignal(
+    this.breakpoints.observe(this.overviewBreakpoint).pipe(map(({ matches }) => matches)),
+    { initialValue: this.breakpoints.isMatched(this.overviewBreakpoint) },
+  );
+  private readonly overviewPreference = signal<boolean | null>(null);
+  protected readonly overviewExpanded = computed(() =>
+    this.overviewPreference() ?? !this.compactOverview(),
+  );
   protected readonly activityEnabled = isDevMode();
   protected readonly showActivity = signal(false);
   private readonly appliedSearch = signal('');
@@ -135,7 +147,11 @@ export class ShipmentsPage {
     }
     if (deliveryFrom) filters.push({ key: 'deliveryFrom', label: `From ${displayIsoDay(deliveryFrom)}` });
     if (deliveryTo) filters.push({ key: 'deliveryTo', label: `To ${displayIsoDay(deliveryTo)}` });
-    if (overdue) filters.push({ key: 'overdue', label: 'Overdue only' });
+    const priority = this.priorities().active;
+    if (priority) filters.push({
+      key: priority,
+      label: priority === 'overdue' ? 'Overdue only' : 'Due today',
+    });
     return filters;
   });
   protected readonly deliveryForm = new FormGroup({
@@ -167,6 +183,7 @@ export class ShipmentsPage {
             previous.archived === current.archived &&
             sameShipmentDeliveryFields(previous.delivery, current.delivery) &&
             previous.delivery.overdue === current.delivery.overdue &&
+            previous.delivery.dueToday === current.delivery.dueToday &&
             previous.query === current.query &&
             previous.page === current.page &&
             previous.pageSize === current.pageSize,
@@ -235,11 +252,13 @@ export class ShipmentsPage {
     const deliveryFrom = readIsoDay(params.get('deliveryFrom'));
     const deliveryTo = readIsoDay(params.get('deliveryTo'));
     const reversed = !!(deliveryFrom && deliveryTo && deliveryFrom > deliveryTo);
+    const overdue = params.get('overdue') === 'true';
     const delivery: ShipmentDeliveryFilters = {
       warehouseId,
       deliveryFrom: reversed ? undefined : deliveryFrom,
       deliveryTo: reversed ? undefined : deliveryTo,
-      overdue: params.get('overdue') === 'true',
+      overdue,
+      dueToday: !overdue && params.get('dueToday') === 'true',
     };
     return {
       status: filterStatuses.find((option) => option === status) ?? null,
@@ -308,7 +327,7 @@ export class ShipmentsPage {
   }
 
   protected filterOverdueWarehouse(warehouseId: string | null): void {
-    this.updateFilterQuery({ warehouseId, overdue: 'true' });
+    this.updateFilterQuery({ warehouseId, overdue: 'true', dueToday: null });
   }
 
   protected updateArchiveQuery(archived: boolean): void {
@@ -321,6 +340,14 @@ export class ShipmentsPage {
 
   protected removeFilter(key: FilterKey): void {
     this.updateFilterQuery({ [key]: null });
+  }
+
+  protected clearFilters(): void {
+    this.updateFilterQuery(Object.fromEntries(this.appliedFilters().map(({ key }) => [key, null])));
+  }
+
+  protected toggleOverview(): void {
+    this.overviewPreference.set(!this.overviewExpanded());
   }
 
   protected applyDeliveryFilters(): void {
@@ -341,13 +368,23 @@ export class ShipmentsPage {
   }
 
   protected toggleOverdue(): void {
-    this.updateFilterQuery({ overdue: this.deliveryFilters().overdue ? null : 'true' });
+    this.togglePriority('overdue');
+  }
+
+  protected togglePriority(priority: 'overdue' | 'dueToday'): void {
+    const selected = this.priorities().active === priority ? null : priority;
+    this.updateFilterQuery({
+      overdue: selected === 'overdue' ? 'true' : null,
+      dueToday: selected === 'dueToday' ? 'true' : null,
+    });
   }
 
   protected clearDeliveryFilters(): void {
     this.deliveryForm.reset();
     this.invalidDeliveryRange.set(false);
-    this.updateFilterQuery({ warehouseId: null, deliveryFrom: null, deliveryTo: null, overdue: null });
+    this.updateFilterQuery({
+      warehouseId: null, deliveryFrom: null, deliveryTo: null, overdue: null, dueToday: null,
+    });
   }
 
   private updateFilterQuery(params: Record<string, string | null>): void {

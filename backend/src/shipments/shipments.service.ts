@@ -32,6 +32,10 @@ const shipmentColumns = `
 const overdueCondition = `status != @deliveredStatus
   AND julianday(estimated_delivery_at) < julianday(@now)`;
 
+const dueTodayCondition = `status != @deliveredStatus
+  AND julianday(estimated_delivery_at) >= julianday(@now)
+  AND date(estimated_delivery_at, '+03:00') = date(@now, '+03:00')`;
+
 const shipmentFilter = `
   WHERE (archived_at IS NOT NULL) = @archived
     AND (@status IS NULL OR status = @status)
@@ -39,6 +43,7 @@ const shipmentFilter = `
     AND (@deliveryFrom IS NULL OR date(estimated_delivery_at, '+03:00') >= @deliveryFrom)
     AND (@deliveryTo IS NULL OR date(estimated_delivery_at, '+03:00') <= @deliveryTo)
     AND (@overdueOnly = 0 OR (${overdueCondition}))
+    AND (@dueTodayOnly = 0 OR (${dueTodayCondition}))
     AND (@search = '' OR instr(lower(tracking_number), @search) > 0
       OR instr(lower_city(destination_city), @search) > 0)
 `;
@@ -50,6 +55,7 @@ interface ShipmentFilter {
   readonly deliveryFrom: string | null;
   readonly deliveryTo: string | null;
   readonly overdueOnly: 0 | 1;
+  readonly dueTodayOnly: 0 | 1;
   readonly now: string;
   readonly deliveredStatus: ShipmentStatus;
   readonly search: string;
@@ -70,6 +76,9 @@ export class ShipmentsService implements OnModuleDestroy {
   );
   private readonly findWarehouse = this.database.prepare<[string], { id: string }>(
     'SELECT id FROM warehouses WHERE id = ?',
+  );
+  private readonly selectWarehouse = this.database.prepare<[string], Warehouse>(
+    'SELECT id, label, location, latitude, longitude FROM warehouses WHERE id = ?',
   );
   private readonly insertWarehouse = this.database.prepare<Warehouse>(
     'INSERT INTO warehouses (id, label, location, latitude, longitude) VALUES (@id, @label, @location, @latitude, @longitude) ON CONFLICT(label) DO NOTHING',
@@ -116,6 +125,11 @@ export class ShipmentsService implements OnModuleDestroy {
     ShipmentFilter, { warehouseId: string; count: number }
   >(`SELECT origin_warehouse_id AS warehouseId, count(*) AS count
       FROM shipments ${shipmentFilter} GROUP BY origin_warehouse_id`);
+  private readonly countPriorities = this.database.prepare<
+    ShipmentFilter, { overdue: number; dueToday: number }
+  >(`SELECT count(CASE WHEN ${overdueCondition} THEN 1 END) AS overdue,
+      count(CASE WHEN ${dueTodayCondition} THEN 1 END) AS dueToday
+      FROM shipments ${shipmentFilter}`);
   private readonly selectShipments = this.database.prepare<ShipmentPage, Shipment>(
     `SELECT ${shipmentColumns} FROM shipments ${shipmentFilter}
      ORDER BY position LIMIT @limit OFFSET @offset`,
@@ -150,8 +164,16 @@ export class ShipmentsService implements OnModuleDestroy {
 
   readonly findById = this.database.transaction((id: string): ShipmentDetail | undefined => {
     const shipment = this.selectShipment.get(id);
-    return shipment && { ...shipment, history: this.selectHistory.all(id) };
+    return shipment && this.shipmentDetails(shipment);
   });
+
+  private shipmentDetails(shipment: StoredShipment): ShipmentDetail {
+    return {
+      ...shipment,
+      originWarehouse: this.selectWarehouse.get(shipment.originWarehouseId) ?? null,
+      history: this.selectHistory.all(shipment.id),
+    };
+  }
 
   readonly create = this.database.transaction((input: CreateShipmentInput): ShipmentDetail =>
     this.insertShipment(input),
@@ -183,7 +205,7 @@ export class ShipmentsService implements OnModuleDestroy {
     this.saveShipment.run(shipment);
     if (shipment.destinationLatitude !== null) this.writeDestination(shipment);
     this.appendEvent.run({ ...event, shipmentId: shipment.id });
-    return { ...shipment, history: [event] };
+    return this.shipmentDetails(shipment);
   }
 
   readonly updateStatus = this.database.transaction(
@@ -202,7 +224,7 @@ export class ShipmentsService implements OnModuleDestroy {
         toStatus: status,
         changedAt: new Date().toISOString(),
       });
-      return { ...current, status, version: current.version + 1, history: this.selectHistory.all(id) };
+      return this.shipmentDetails({ ...current, status, version: current.version + 1 });
     },
   ).immediate;
 
@@ -213,7 +235,7 @@ export class ShipmentsService implements OnModuleDestroy {
       const shipment = { ...current, ...changes };
       this.saveDetails.run(shipment);
       this.writeDestination(shipment);
-      return { ...shipment, version: current.version + 1, history: this.selectHistory.all(id) };
+      return this.shipmentDetails({ ...shipment, version: current.version + 1 });
     },
   ).immediate;
 
@@ -225,16 +247,15 @@ export class ShipmentsService implements OnModuleDestroy {
       if (changed) {
         this.saveArchiveDate.run(archivedAt, id);
       }
-      return {
+      return this.shipmentDetails({
         ...current, archivedAt, version: current.version + Number(changed),
-        history: this.selectHistory.all(id),
-      };
+      });
     },
   ).immediate;
 
   readonly list = this.database.transaction(
     (query: ShipmentsListQuery): ShipmentsListResponse => {
-      const { archived, status, warehouseId, deliveryFrom, deliveryTo, overdue, page, pageSize } =
+      const { archived, status, warehouseId, deliveryFrom, deliveryTo, overdue, dueToday, page, pageSize } =
         query;
       const filter: ShipmentFilter = {
         archived: archived ? 1 : 0,
@@ -243,6 +264,7 @@ export class ShipmentsService implements OnModuleDestroy {
         deliveryFrom: deliveryFrom ?? null,
         deliveryTo: deliveryTo ?? null,
         overdueOnly: overdue ? 1 : 0,
+        dueTodayOnly: dueToday && !overdue ? 1 : 0,
         now: new Date().toISOString(),
         deliveredStatus: shipmentStatuses.DELIVERED,
         search: query.query?.trim().toLowerCase() ?? '',
@@ -262,16 +284,21 @@ export class ShipmentsService implements OnModuleDestroy {
       }
       // Keep both warehouses comparable when one is selected in the list.
       const overdueByWarehouse = Object.fromEntries(
-        this.countOverdueByWarehouse.all({ ...filter, overdueOnly: 1, warehouseId: null })
+        this.countOverdueByWarehouse.all({ ...filter, overdueOnly: 1, dueTodayOnly: 0, warehouseId: null })
           .map(({ warehouseId, count }) => [warehouseId, count]),
       );
+      const warehouses = this.listWarehouses();
+      const warehouseById = new Map(warehouses.map((warehouse) => [warehouse.id, warehouse]));
+      const priority = this.countPriorities.get({ ...filter, overdueOnly: 0, dueTodayOnly: 0 })!;
       return {
-        items: this.selectShipments.all({ ...filter, limit: pageSize, offset }),
+        items: this.selectShipments.all({ ...filter, limit: pageSize, offset }).map((shipment) => ({
+          ...shipment, originWarehouse: warehouseById.get(shipment.originWarehouseId) ?? null,
+        })),
         total: status ? counts[status] : scopeTotal,
         page,
         pageSize,
-        summary: { counts, overdue: overdueCount, overdueByWarehouse },
-        warehouses: this.listWarehouses(),
+        summary: { counts, overdue: overdueCount, overdueByWarehouse, priority },
+        warehouses,
       };
     },
   );

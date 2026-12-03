@@ -10,6 +10,7 @@ import { distinctUntilChanged, filter, map } from 'rxjs';
 
 import { ShipmentActivityPanel } from '../activity/shipment-activity-panel';
 import { ShipmentInputForm } from '../components/shipment-input-form';
+import { ShipmentLocationMap } from '../components/shipment-location-map';
 import { ShipmentsService } from '../data-access/shipments.service';
 import { ShipmentDateTimePipe } from '../shipment-date';
 import {
@@ -40,7 +41,7 @@ const nextStatuses: Readonly<Record<ShipmentStatus, readonly ShipmentStatus[]>> 
   selector: 'app-shipment-detail-page',
   imports: [
     ShipmentDateTimePipe, MatButton, MatFormField, MatLabel, MatOption, MatSelect, ReactiveFormsModule,
-    RouterLink, ShipmentInputForm, ShipmentActivityPanel,
+    RouterLink, ShipmentInputForm, ShipmentLocationMap, ShipmentActivityPanel,
   ],
   templateUrl: './shipment-detail-page.html',
   styleUrl: './shipment-detail-page.scss',
@@ -52,6 +53,7 @@ export class ShipmentDetailPage {
   private readonly shipmentService = inject(ShipmentsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly conflictAlert = viewChild<ElementRef<HTMLElement>>('conflictAlert');
+  private readonly editHeading = viewChild<ElementRef<HTMLElement>>('editHeading');
 
   protected readonly view = this.store.selectSignal(ShipmentDetailState.view);
   protected readonly activityEnabled = isDevMode();
@@ -80,6 +82,12 @@ export class ShipmentDetailPage {
   protected readonly statusControl = new FormControl<ShipmentStatus | null>(null);
   protected readonly statusForm = new FormGroup({ status: this.statusControl });
   private readonly shipment = computed(() => this.view().shipment);
+  protected readonly latestHistory = computed(() => this.shipment()?.history?.slice().reverse());
+  protected readonly mapWarehouse = computed(() => {
+    const shipment = this.shipment();
+    return shipment?.originWarehouse ?? this.shipmentService.warehouses()
+      .find((warehouse) => warehouse.id === shipment?.originWarehouseId) ?? null;
+  });
   private readonly shipmentId = computed(() => this.view().id);
   protected readonly nextStatuses = computed(() => {
     const shipment = this.shipment();
@@ -88,6 +96,7 @@ export class ShipmentDetailPage {
 
   constructor() {
     effect(() => this.conflictAlert()?.nativeElement.focus());
+    effect(() => this.editHeading()?.nativeElement.focus());
 
     let draftShipmentId: string | null = null;
     effect(() => {

@@ -127,7 +127,19 @@ dt,
 }
 
 @media (max-width: 38rem) {
+  .operations {
+    padding-block: 0.625rem;
+  }
+
   .overview {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .overview-totals > div {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+
+    dd { font: var(--mat-sys-title-small); }
   }
 }

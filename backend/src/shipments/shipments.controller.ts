@@ -23,7 +23,7 @@ import {
   type UpdateShipmentDetailsInput,
 } from './shipment.model';
 import { ShipmentsService } from './shipments.service';
-import { searchPublicPlaces } from './place-search';
+import { resolvePublicPlace, searchPublicPlaces } from './place-search';
 
 function readShipmentPayload(body: unknown): Record<string, unknown> {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
@@ -178,6 +178,17 @@ export class ShipmentsController {
     return searchPublicPlaces(query.trim());
   }
 
+  @Get('places/reverse')
+  reversePlace(@Query('lat') lat: unknown, @Query('lng') lng: unknown) {
+    if (typeof lat !== 'string' || !lat.trim() || typeof lng !== 'string' || !lng.trim()) {
+      throw new BadRequestException('Enter a valid latitude and longitude.');
+    }
+    const latitude = Number(lat);
+    const longitude = Number(lng);
+    parseCoordinates(latitude, longitude);
+    return resolvePublicPlace(latitude, longitude);
+  }
+
   @Post('warehouses')
   createWarehouse(@Body() body: unknown): Warehouse {
     const payload = readShipmentPayload(body);
@@ -208,6 +219,7 @@ export class ShipmentsController {
     @Query('deliveryFrom') deliveryFrom?: unknown,
     @Query('deliveryTo') deliveryTo?: unknown,
     @Query('overdue') overdue?: unknown,
+    @Query('dueToday') dueToday?: unknown,
   ): ShipmentsListResponse {
     if (query !== undefined && typeof query !== 'string') {
       throw new BadRequestException('The q parameter must be a single string.');
@@ -231,6 +243,7 @@ export class ShipmentsController {
       deliveryFrom: from,
       deliveryTo: to,
       overdue: parseOptionalFlag(overdue, 'overdue'),
+      dueToday: parseOptionalFlag(dueToday, 'dueToday'),
     });
   }
 

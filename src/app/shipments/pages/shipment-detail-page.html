@@ -25,7 +25,7 @@
       }
       @if (detail.shipment; as current) {
         @if (!current.archivedAt && !editingShipment()) {
-          <button mat-stroked-button type="button" [disabled]="mutationPending()"
+          <button mat-flat-button type="button" [disabled]="mutationPending()"
             (click)="openEdit(current)">Edit details</button>
         }
       }
@@ -72,69 +72,75 @@
       <button mat-flat-button type="button" (click)="load(id)">Retry loading</button>
     }
   } @else if (detail.shipment; as shipment) {
-    <div class="detail-grid">
-      <div class="detail-main">
-        <section class="detail-card" aria-labelledby="shipment-overview-heading">
-          <h2 id="shipment-overview-heading">Overview</h2>
-          <dl class="shipment-facts">
-            <div>
-              <dt>Destination city</dt>
-              <dd>
-                {{ shipment.destinationCity }}
-                @if (shipment.destinationAddress; as address) { <br /><small>{{ address }}</small> }
-                @if (shipment.destinationLatitude != null && shipment.destinationLongitude != null) {
-                  <br /><small>{{ shipment.destinationLatitude }}, {{ shipment.destinationLongitude }}</small>
-                }
-              </dd>
-            </div>
-            <div>
-              <dt>Origin warehouse</dt>
-              <dd>
-                {{ warehouseLabel(shipment.originWarehouseId) }}
-                @if (warehouseLocation(shipment.originWarehouseId); as location) {
-                  <br /><small>{{ location }}</small>
-                }
-              </dd>
-            </div>
-            <div>
-              <dt>Estimated delivery (UTC+3)</dt>
-              <dd>
-                <time [attr.datetime]="shipment.estimatedDeliveryAt">
-                  {{ shipment.estimatedDeliveryAt | shipmentDateTime }}
-                </time>
-              </dd>
-            </div>
-          </dl>
-        </section>
-
-        @if (!editingShipment() && detailSaveStatus() === 'success') {
-          <p class="edit-feedback" role="status">Shipment details updated.</p>
-        }
-
-        @if (editingShipment(); as original) {
-          <section class="detail-card details-edit" aria-labelledby="edit-details-heading">
-            <h2 id="edit-details-heading">Edit shipment</h2>
-            @if (detailSaveStatus() === 'refreshing') {
-              <p role="status">The shipment changed on the server. Loading the latest details...</p>
-            } @else if (detailSaveStatus() === 'conflict') {
-              <p role="alert">The latest details are shown above. Review them before saving your draft again.</p>
-            } @else if (detailSaveStatus() === 'refresh-error') {
-              <p role="alert">The latest details could not be loaded. Reload the shipment before saving your draft.</p>
-              <button mat-stroked-button type="button" [disabled]="mutationPending()"
-                (click)="reloadAfterConflict(shipment.id, 'details')">Reload latest details</button>
+    <section class="detail-card detail-overview" aria-labelledby="shipment-overview-heading">
+      <h2 id="shipment-overview-heading">Overview</h2>
+      <dl class="shipment-facts">
+        <div>
+          <dt>Destination city</dt>
+          <dd>
+            {{ shipment.destinationCity }}
+            @if (shipment.destinationAddress; as address) { <small>{{ address }}</small> }
+          </dd>
+        </div>
+        <div>
+          <dt>Origin warehouse</dt>
+          <dd>
+            {{ shipment.originWarehouse?.label ?? warehouseLabel(shipment.originWarehouseId) }}
+            @if (shipment.originWarehouse?.location ?? warehouseLocation(shipment.originWarehouseId); as location) {
+              <small>{{ location }}</small>
             }
-            <app-shipment-input-form
-              submitLabel="Save details"
-              [initial]="original"
-              [saving]="detailSaveStatus() === 'saving'"
-              [submitDisabled]="!!shipment.archivedAt || mutationPending() || detailSaveStatus() === 'refresh-error'"
-              [errorMessage]="detailSaveStatus() === 'error' ? 'The shipment details could not be saved. Try again.' : null"
-              (submitted)="saveDetails($event)"
-              (cancelled)="closeEdit()"
-            />
-          </section>
-        }
+          </dd>
+        </div>
+        <div>
+          <dt>Estimated delivery (UTC+3)</dt>
+          <dd>
+            <time [attr.datetime]="shipment.estimatedDeliveryAt">
+              {{ shipment.estimatedDeliveryAt | shipmentDateTime }}
+            </time>
+          </dd>
+        </div>
+      </dl>
+    </section>
 
+    @if (!editingShipment() && detailSaveStatus() === 'success') {
+      <p class="edit-feedback" role="status">Shipment details updated.</p>
+    }
+
+    @if (editingShipment(); as original) {
+      <section class="detail-card details-edit" aria-labelledby="edit-details-heading">
+        <h2 id="edit-details-heading" #editHeading tabindex="-1">Edit shipment</h2>
+        @if (detailSaveStatus() === 'refreshing') {
+          <p role="status">The shipment changed on the server. Loading the latest details...</p>
+        } @else if (detailSaveStatus() === 'conflict') {
+          <p role="alert">The latest details are shown above. Review them before saving your draft again.</p>
+        } @else if (detailSaveStatus() === 'refresh-error') {
+          <p role="alert">The latest details could not be loaded. Reload the shipment before saving your draft.</p>
+          <button mat-stroked-button type="button" [disabled]="mutationPending()"
+            (click)="reloadAfterConflict(shipment.id, 'details')">Reload latest details</button>
+        }
+        <app-shipment-input-form
+          submitLabel="Save details"
+          [initial]="original"
+          [saving]="detailSaveStatus() === 'saving'"
+          [submitDisabled]="!!shipment.archivedAt || mutationPending() || detailSaveStatus() === 'refresh-error'"
+          [errorMessage]="detailSaveStatus() === 'error' ? 'The shipment details could not be saved. Try again.' : null"
+          (submitted)="saveDetails($event)"
+          (cancelled)="closeEdit()"
+        />
+      </section>
+    }
+
+    @let hasLocations = (mapWarehouse()?.latitude != null && mapWarehouse()?.longitude != null)
+      || (shipment.destinationLatitude != null && shipment.destinationLongitude != null);
+    <div class="detail-grid" [class.with-route]="hasLocations">
+      @if (hasLocations) {
+        <section class="detail-card" aria-labelledby="shipment-map-heading">
+          <h2 id="shipment-map-heading">Shipment locations</h2>
+          <app-shipment-location-map [shipment]="shipment" [warehouse]="mapWarehouse()" />
+        </section>
+      }
+
+      <div class="detail-sidebar">
         @if (!shipment.archivedAt && (nextStatuses().length || statusSave === 'success')) {
           <section class="detail-card status-update" aria-labelledby="update-status-heading">
             <h2 id="update-status-heading">Update status</h2>
@@ -168,37 +174,37 @@
             }
           </section>
         }
-      </div>
 
-      <section class="detail-card status-history" aria-labelledby="status-history-heading">
-        <h2 id="status-history-heading">Status history</h2>
-        @if (shipment.history; as history) {
-          @if (history.length) {
-            <p class="history-time-zone">Times shown in UTC+3.</p>
-            <ol class="history-timeline" role="list">
-              @for (event of history; track event.id) {
-                <li>
-                  <span>
-                    @if (event.fromStatus; as fromStatus) {
-                      From <strong>{{ statusLabels[fromStatus] }}</strong> to
-                      <strong>{{ statusLabels[event.toStatus] }}</strong>
-                    } @else {
-                      Created as <strong>{{ statusLabels[event.toStatus] }}</strong>
-                    }
-                  </span>
-                  <time [attr.datetime]="event.changedAt">
-                    {{ event.changedAt | shipmentDateTime }}
-                  </time>
-                </li>
-              }
-            </ol>
+        <section class="detail-card status-history" aria-labelledby="status-history-heading">
+          <h2 id="status-history-heading">Status history</h2>
+          @if (latestHistory(); as history) {
+            @if (history.length) {
+              <p class="history-time-zone">Times shown in UTC+3.</p>
+              <ol class="history-timeline" role="list" reversed>
+                @for (event of history; track event.id) {
+                  <li [attr.data-status]="event.toStatus">
+                    <span>
+                      @if (event.fromStatus; as fromStatus) {
+                        From <strong>{{ statusLabels[fromStatus] }}</strong> to
+                        <strong>{{ statusLabels[event.toStatus] }}</strong>
+                      } @else {
+                        Created as <strong>{{ statusLabels[event.toStatus] }}</strong>
+                      }
+                    </span>
+                    <time [attr.datetime]="event.changedAt">
+                      {{ event.changedAt | shipmentDateTime }}
+                    </time>
+                  </li>
+                }
+              </ol>
+            } @else {
+              <p>No status changes yet.</p>
+            }
           } @else {
-            <p>No status changes yet.</p>
+            <p>Status history is unavailable on this server.</p>
           }
-        } @else {
-          <p>Status history is unavailable on this server.</p>
-        }
-      </section>
+        </section>
+      </div>
     </div>
 
     <section class="shipment-archive" aria-label="Archive">

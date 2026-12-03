@@ -7,6 +7,7 @@ import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angu
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import type { CircleMarker, Map } from 'leaflet';
+import { retry, switchMap, throwError, timer, type Subscription } from 'rxjs';
 
 export interface ChosenLocation {
   readonly address: string;
@@ -26,7 +27,7 @@ interface PickerData {
   template: `
     <button mat-stroked-button type="button" [disabled]="disabled()" (click)="open()">{{ label() }}</button>
     @if (initial(); as point) {
-      <small>{{ point.address || 'Pinned point' }} · {{ point.latitude.toFixed(5) }}, {{ point.longitude.toFixed(5) }}</small>
+      <small>{{ point.address || 'Pinned location' }}</small>
     }
   `,
   styles: `:host { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block-end: .75rem; }
@@ -80,9 +81,18 @@ export class LocationPickerButton {
         <button mat-button type="button" [disabled]="!ready()" (click)="useCenter()">Use map center</button>
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>
       </div>
-      @if (selection(); as selected) {
-        <p class="selection" role="status">{{ selected.address || 'Pinned point' }}
-          · {{ selected.latitude.toFixed(5) }}, {{ selected.longitude.toFixed(5) }}</p>
+      @if (resolving()) {
+        <p class="selection" role="status">Finding the place name…</p>
+      } @else if (selection(); as selected) {
+        @if (selected.address) {
+          <p class="selection" role="status">{{ selected.address }}</p>
+        } @else {
+          <p class="selection" role="status">No place name available. Enter a label for this pin.</p>
+          <mat-form-field appearance="outline" class="pin-label">
+            <mat-label>Location name</mat-label>
+            <input matInput maxlength="200" [formControl]="pinLabel" />
+          </mat-form-field>
+        }
       }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
@@ -90,8 +100,9 @@ export class LocationPickerButton {
         <button mat-button type="button" (click)="dialog.close(null)">Clear pin</button>
       }
       <button mat-button mat-dialog-close type="button">Cancel</button>
-      <button mat-flat-button type="button" [disabled]="!selection()"
-        (click)="dialog.close(selection())">Use location</button>
+      <button mat-flat-button type="button"
+        [disabled]="resolving() || (!selection()?.address && !pinLabel.value.trim())"
+        (click)="confirm()">Use location</button>
     </mat-dialog-actions>
   `,
   styles: `
@@ -104,6 +115,7 @@ export class LocationPickerButton {
     .results button:hover, .results button:focus-visible { background: var(--mat-sys-primary-container); }
     .hint, .selection { margin-block: .5rem; overflow-wrap: anywhere; }
     .map-actions { justify-content: space-between; }
+    .pin-label { width: 100%; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -115,13 +127,16 @@ export class LocationPicker implements AfterViewInit {
   private readonly surface = viewChild.required<ElementRef<HTMLElement>>('mapSurface');
   private map?: Map;
   private pin?: CircleMarker;
+  private lookup?: Subscription;
   private readonly leaflet = () => import('leaflet/dist/leaflet-src.esm.js');
   private drawMarker?: typeof import('leaflet').circleMarker;
   protected readonly ready = signal(false);
   protected readonly query = new FormControl('', { nonNullable: true });
+  protected readonly pinLabel = new FormControl('', { nonNullable: true });
   protected readonly selection = signal(this.data.initial);
   protected readonly results = signal<readonly ChosenLocation[]>([]);
   protected readonly loading = signal(false);
+  protected readonly resolving = signal(false);
   protected readonly message = signal<string | null>(null);
 
   async ngAfterViewInit(): Promise<void> {
@@ -136,7 +151,8 @@ export class LocationPicker implements AfterViewInit {
       maxZoom: 19,
     }).addTo(map);
     map.on('click', ({ latlng }) => this.selectPoint(latlng.lat, latlng.lng));
-    if (initial) this.select(initial, false);
+    if (initial?.address) this.select(initial, false);
+    else if (initial) this.selectPoint(initial.latitude, initial.longitude);
     this.dialog.afterOpened().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => map.invalidateSize());
     this.destroyRef.onDestroy(() => map.remove());
     this.ready.set(true);
@@ -171,6 +187,9 @@ export class LocationPicker implements AfterViewInit {
   protected select(location: ChosenLocation, zoom: boolean): void {
     const map = this.map;
     if (!map || !this.drawMarker) return;
+    this.lookup?.unsubscribe();
+    this.resolving.set(false);
+    this.pinLabel.reset();
     const point: [number, number] = [location.latitude, location.longitude];
     this.pin?.remove();
     this.pin = this.drawMarker(point, { radius: 8, color: '#1457a6', fillOpacity: .9 }).addTo(map);
@@ -183,9 +202,34 @@ export class LocationPicker implements AfterViewInit {
     if (center) this.selectPoint(center.lat, center.lng);
   }
 
+  protected confirm(): void {
+    const point = this.selection();
+    const address = point?.address || this.pinLabel.value.trim();
+    if (point && address && !this.resolving()) {
+      this.dialog.close({ ...point, address });
+    }
+  }
+
   private selectPoint(latitude: number, longitude: number): void {
     const point = this.map?.wrapLatLng([latitude, longitude]);
     if (!point || Math.abs(point.lat) > 90) return;
-    this.select({ address: '', latitude: Number(point.lat.toFixed(6)), longitude: Number(point.lng.toFixed(6)) }, false);
+    const pinned = { address: '', latitude: Number(point.lat.toFixed(6)), longitude: Number(point.lng.toFixed(6)) };
+    this.select(pinned, false);
+    this.resolving.set(true);
+    this.lookup = timer(250).pipe(
+      switchMap(() => this.api.get<ChosenLocation | null>('/api/shipments/places/reverse', {
+        params: { lat: pinned.latitude, lng: pinned.longitude },
+      })),
+      retry({ count: 1, delay: (error: unknown) => error instanceof HttpErrorResponse && error.status === 429
+        ? timer(1200)
+        : throwError(() => error) }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: (place) => {
+        if (place) this.selection.set({ ...pinned, address: place.address, city: place.city });
+        this.resolving.set(false);
+      },
+      error: () => this.resolving.set(false),
+    });
   }
 }

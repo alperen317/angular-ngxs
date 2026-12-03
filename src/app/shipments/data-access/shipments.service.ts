@@ -81,7 +81,7 @@ export class ShipmentsService {
     page: number,
     pageSize: number,
     archived: boolean,
-    { warehouseId, deliveryFrom, deliveryTo, overdue }: ShipmentDeliveryFilters,
+    { warehouseId, deliveryFrom, deliveryTo, overdue, dueToday }: ShipmentDeliveryFilters,
   ): Observable<ShipmentsListResponse> {
     const params: Record<string, string> = {};
     if (archived) {
@@ -104,6 +104,8 @@ export class ShipmentsService {
     }
     if (overdue) {
       params['overdue'] = 'true';
+    } else if (dueToday) {
+      params['dueToday'] = 'true';
     }
     if (page !== 1) {
       params['page'] = String(page);

@@ -85,6 +85,18 @@ test('adds a warehouse with a location and uses it after reload', async ({ page 
 
 test('chooses warehouse and destination locations on the map and persists both pins', async ({ page }) => {
   await page.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({ status: 204 }));
+  let routeAvailable = true;
+  await page.route('https://routing.openstreetmap.de/routed-car/route/v1/driving/**', (route) => {
+    const coordinates = new URL(route.request().url()).pathname.split('/').pop()
+      .split(';').map((point) => point.split(',').map(Number));
+    return route.fulfill({ json: routeAvailable
+      ? { code: 'Ok', routes: [{ geometry: { coordinates } }] }
+      : { code: 'NoRoute' },
+    });
+  });
+  await page.route('**/api/shipments/places/reverse?**', (route) => route.fulfill({
+    json: { address: 'Map pin test address', latitude: 0, longitude: 0 },
+  }));
   await page.route('**/api/shipments/places?q=Ankara', (route) => route.fulfill({
     json: [{ address: 'Ankara public square', city: 'Ankara', latitude: 39.92, longitude: 32.85 }],
   }));
@@ -96,13 +108,16 @@ test('chooses warehouse and destination locations on the map and persists both p
   const picker = page.getByRole('dialog');
   await expect(picker.getByRole('button', { name: 'Use map center' })).toBeEnabled();
   await picker.getByRole('region', { name: 'Location map' }).click({ position: { x: 110, y: 100 } });
+  await expect(picker.getByText('Map pin test address', { exact: true })).toBeVisible();
   await picker.getByRole('button', { name: 'Use location' }).click();
+  await expect(warehouseForm.getByLabel('Location', { exact: true })).toHaveValue('Map pin test address');
   await warehouseForm.getByRole('button', { name: 'Save warehouse' }).click();
   await expect(page.getByText(/Warehouse Map Hub added/)).toBeVisible();
   const warehouses = await (await page.request.get('/api/shipments/warehouses')).json();
   const warehouse = warehouses.find((row) => row.label === 'Map Hub');
   expect(warehouse.latitude).toEqual(expect.any(Number));
-  expect(warehouse.longitude).toEqual(expect.any(Number));
+  expect(warehouse.longitude).not.toBe(0);
+  expect(warehouse.location).toBe('Map pin test address');
 
   await page.getByRole('button', { name: 'New shipment' }).click();
   const form = page.getByRole('region', { name: 'Create shipment' });
@@ -121,7 +136,37 @@ test('chooses warehouse and destination locations on the map and persists both p
   await page.reload();
   const overview = page.getByRole('region', { name: 'Overview', exact: true });
   await expect(overview).toContainText('Ankara public square');
-  await expect(overview).toContainText('39.92, 32.85');
+  const locations = page.getByRole('region', { name: 'Shipment locations' });
+  const map = locations.getByRole('region', { name: 'Shipment map' });
+  await map.scrollIntoViewIfNeeded();
+  await expect(map.locator('.shipment-pin-warehouse')).toBeInViewport();
+  await expect(map.locator('.shipment-pin-destination')).toBeInViewport();
+  await expect(locations).toContainText('Map Hub · Map pin test address');
+  await expect(locations).toContainText('Ankara public square');
+  await expect(map.locator('.shipment-driving-route')).toBeVisible();
+  await expect(locations).toContainText('Estimated driving route');
+  routeAvailable = false;
+  await page.reload();
+  await expect(locations).toContainText('Driving route is unavailable.');
+  await expect(map.locator('.shipment-pin-warehouse')).toBeVisible();
+  await expect(map.locator('.shipment-pin-destination')).toBeVisible();
+  const shipment = await (await page.request.get('/api' + new URL(page.url()).pathname)).json();
+  expect(shipment.destinationLatitude).toBe(39.92);
+  expect(shipment.destinationLongitude).toBe(32.85);
+  expect(shipment.originWarehouse).toMatchObject({
+    id: warehouse.id, location: 'Map pin test address',
+    latitude: warehouse.latitude, longitude: warehouse.longitude,
+  });
+  const list = await (await page.request.get('/api/shipments?warehouseId=' + warehouse.id)).json();
+  expect(list.items).toHaveLength(1);
+  expect(list.items[0]).toMatchObject({
+    originWarehouse: shipment.originWarehouse,
+    destinationAddress: 'Ankara public square', destinationLatitude: 39.92, destinationLongitude: 32.85,
+  });
+  await page.getByRole('link', { name: 'Back to shipments' }).click();
+  const row = page.getByRole('row').filter({ hasText: shipment.trackingNumber });
+  await expect(row).toContainText('Map pin test address');
+  await expect(row).toContainText('Ankara public square');
 });
 
 test('validates bulk rows, preserves them on failure, and saves them after retry', async ({ page }) => {
@@ -275,6 +320,11 @@ test('keeps mobile results visible and lets users remove an applied filter', asy
   await page.goto('/?status=DELAYED&warehouseId=warehouse-2&overdue=true');
   const filters = page.getByRole('button', { name: 'Filters', exact: true });
   const result = page.getByRole('link', { name: 'SHP-2104' });
+  const charts = page.getByRole('region', { name: 'Operations overview' });
+  await expect(charts).not.toBeVisible();
+  await page.getByRole('button', { name: 'Show charts' }).click();
+  await expect(charts).toBeVisible();
+  await page.getByRole('button', { name: 'Hide charts' }).click();
   await expect(filters).toHaveAttribute('aria-expanded', 'false');
   await expect(result).toBeInViewport();
   await expect(page.getByRole('columnheader', { name: 'Warehouse' })).toHaveCount(0);
@@ -296,6 +346,10 @@ test('keeps mobile results visible and lets users remove an applied filter', asy
   await page.setViewportSize({ width: 320, height: 760 });
   await expect(result).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(result.locator('xpath=ancestor::tr').locator('.compact-delivery')).toBeVisible();
+  await applied.getByRole('button', { name: 'Clear all' }).click();
+  await expect(applied).toHaveCount(0);
+  await expect(page.getByRole('searchbox', { name: 'Search shipments' })).toBeFocused();
 });
 
 test('drills down from the operations chart without changing its scope totals', async ({ page }) => {
@@ -342,6 +396,33 @@ test('filters overdue shipments from the warehouse chart and keeps both warehous
   await expect(page).toHaveURL(/q=SHP-21&pageSize=2&overdue=true$/);
   await expect(warehouse2).toHaveAttribute('aria-pressed', 'false');
   await expect(warehouseChip).toHaveCount(0);
+});
+
+test('uses global priority counts to switch the paginated list and restore filters from the URL', async ({ page }) => {
+  await page.goto('/?q=SHP-21&pageSize=2&page=2');
+  const counters = page.getByRole('group', { name: 'Delivery priorities (UTC+3)' });
+  const overdue = counters.getByRole('button', { name: 'Overdue 1' });
+  const today = counters.getByRole('button', { name: /^Due today/ });
+  await overdue.press('Enter');
+  await expect(page).toHaveURL(/q=SHP-21&pageSize=2&overdue=true$/);
+  await expect(overdue).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('table').getByRole('link', { name: 'SHP-2104' })).toBeVisible();
+
+  const response = page.waitForResponse((result) => new URL(result.url()).searchParams.get('dueToday') === 'true'
+    && result.url().includes('/api/shipments?'));
+  await today.click();
+  const { total, summary } = await (await response).json();
+  expect(total).toBe(summary.priority.dueToday);
+  await expect(page).toHaveURL(/q=SHP-21&pageSize=2&dueToday=true$/);
+  await expect(today).toHaveAttribute('aria-pressed', 'true');
+  await expect(today).toHaveText(`Due today ${total}`);
+  await expect(overdue).toHaveAttribute('aria-pressed', 'false');
+
+  await page.reload();
+  await expect(today).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Remove Due today' }).click();
+  await expect(today).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByLabel('Shipments pagination')).toContainText('1 – 2 of 4');
 });
 
 test.describe('delivery dates in a Turkish browser locale', () => {

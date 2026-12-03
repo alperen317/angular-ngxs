@@ -87,7 +87,8 @@ export class WarehouseCreateForm {
       const warehouse = this.editing();
       this.form.reset({ label: warehouse?.label ?? '', location: warehouse?.location ?? '' });
       this.point.set(warehouse?.latitude != null && warehouse.longitude != null
-        ? { address: warehouse.location ?? '', latitude: warehouse.latitude, longitude: warehouse.longitude }
+        ? { address: /^-?\d+(?:\.\d+)?,\s*-?\d+(?:\.\d+)?$/.test(warehouse.location ?? '') ? '' : warehouse.location ?? '',
+            latitude: warehouse.latitude, longitude: warehouse.longitude }
         : null);
       this.error.set(null);
     });
@@ -96,8 +97,7 @@ export class WarehouseCreateForm {
   protected chooseLocation(point: ChosenLocation | null): void {
     this.point.set(point);
     if (point) {
-      this.form.controls.location.setValue(point.address.slice(0, 200) ||
-        this.form.controls.location.value || `${point.latitude}, ${point.longitude}`);
+      this.form.controls.location.setValue(point.address.slice(0, 200));
     }
   }
 
