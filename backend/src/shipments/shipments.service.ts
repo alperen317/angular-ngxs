@@ -11,6 +11,7 @@ import {
   type ShipmentsListQuery,
   type ShipmentsListResponse,
   type UpdateShipmentDetailsInput,
+  type Warehouse,
 } from './shipment.model';
 import { insertShipment, insertStatusEvent, openShipmentDatabase } from './shipment-database';
 
@@ -62,6 +63,38 @@ type StoredShipment = Shipment & Pick<ShipmentDetail, 'archivedAt' | 'version'>;
 @Injectable()
 export class ShipmentsService implements OnModuleDestroy {
   private readonly database = openShipmentDatabase();
+  private readonly selectWarehouses = this.database.prepare<[], Warehouse>(
+    'SELECT id, label, location FROM warehouses ORDER BY label, id',
+  );
+  private readonly findWarehouse = this.database.prepare<[string], { id: string }>(
+    'SELECT id FROM warehouses WHERE id = ?',
+  );
+  private readonly insertWarehouse = this.database.prepare<Warehouse>(
+    'INSERT INTO warehouses (id, label, location) VALUES (@id, @label, @location) ON CONFLICT(label) DO NOTHING',
+  );
+  private readonly saveWarehouseLocation = this.database.prepare<[string, string], Warehouse>(
+    'UPDATE warehouses SET location = ? WHERE id = ? RETURNING id, label, location',
+  );
+
+  listWarehouses(): Warehouse[] {
+    return this.selectWarehouses.all();
+  }
+
+  readonly warehouseExists = (id: string): boolean => !!this.findWarehouse.get(id);
+
+  createWarehouse(label: string, location: string): Warehouse {
+    const warehouse = { id: `warehouse-${randomUUID()}`, label, location };
+    if (this.insertWarehouse.run(warehouse).changes === 0) {
+      throw new ConflictException('A warehouse with this name already exists.');
+    }
+    return warehouse;
+  }
+
+  updateWarehouseLocation(id: string, location: string): Warehouse {
+    const warehouse = this.saveWarehouseLocation.get(location, id);
+    if (!warehouse) throw new NotFoundException('Warehouse not found.');
+    return warehouse;
+  }
   private readonly saveShipment = this.database.prepare<StoredShipment>(insertShipment);
   private readonly nextPosition = this.database.prepare<[], number>(
     'SELECT coalesce(max(position), 0) + 1 FROM shipments',
@@ -223,6 +256,7 @@ export class ShipmentsService implements OnModuleDestroy {
         page,
         pageSize,
         summary: { counts, overdue: overdueCount, overdueByWarehouse },
+        warehouses: this.listWarehouses(),
       };
     },
   );

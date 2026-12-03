@@ -2,8 +2,9 @@
     <mat-form-field appearance="outline" floatLabel="always">
       <mat-label>Origin warehouse</mat-label>
       <mat-select formControlName="originWarehouseId" required>
-        <mat-option value="warehouse-1">Warehouse 1</mat-option>
-        <mat-option value="warehouse-2">Warehouse 2</mat-option>
+        @for (warehouse of warehouses(); track warehouse.id) {
+          <mat-option [value]="warehouse.id">{{ warehouse.label }}</mat-option>
+        }
       </mat-select>
       <mat-error>Select a warehouse.</mat-error>
     </mat-form-field>

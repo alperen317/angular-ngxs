@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
-import type { Observable } from 'rxjs';
+import { inject, Injectable, signal } from '@angular/core';
+import { tap, type Observable } from 'rxjs';
 
 import {
   DEFAULT_SHIPMENT_PAGE_SIZE,
@@ -10,11 +10,43 @@ import {
   type ShipmentStatus,
   type ShipmentsListResponse,
   type UpdateShipmentDetailsInput,
+  type Warehouse,
 } from '../shipment.model';
 
 @Injectable({ providedIn: 'root' })
 export class ShipmentsService {
   private readonly http = inject(HttpClient);
+  private readonly catalog = signal<readonly Warehouse[]>([
+    { id: 'warehouse-1', label: 'Warehouse 1', location: null },
+    { id: 'warehouse-2', label: 'Warehouse 2', location: null },
+  ]);
+  readonly warehouses = this.catalog.asReadonly();
+  readonly warehouseLabel = (id: string): string => this.warehouses().find((row) => row.id === id)?.label ?? id;
+
+  loadWarehouses(): Observable<readonly Warehouse[]> {
+    return this.http.get<readonly Warehouse[]>('/api/shipments/warehouses')
+      .pipe(tap((warehouses) => this.rememberWarehouses(warehouses)));
+  }
+
+  createWarehouse(label: string, location: string): Observable<Warehouse> {
+    return this.http.post<Warehouse>('/api/shipments/warehouses', { label, location })
+      .pipe(tap((warehouse) => this.rememberWarehouses([warehouse])));
+  }
+
+  updateWarehouseLocation(id: string, location: string): Observable<Warehouse> {
+    return this.http.patch<Warehouse>(`/api/shipments/warehouses/${encodeURIComponent(id)}`, { location })
+      .pipe(tap((warehouse) => this.rememberWarehouses([warehouse])));
+  }
+
+  private rememberWarehouses(warehouses: readonly Warehouse[]): void {
+    this.catalog.update((existing) => {
+      const byId = new Map(existing.map((warehouse) => [warehouse.id, warehouse]));
+      for (const warehouse of warehouses) {
+        byId.set(warehouse.id, warehouse);
+      }
+      return [...byId.values()].sort((a, b) => a.label.localeCompare(b.label));
+    });
+  }
 
   create(input: CreateShipmentInput): Observable<ShipmentDetail> {
     return this.http.post<ShipmentDetail>('/api/shipments', input);
@@ -80,6 +112,8 @@ export class ShipmentsService {
       params['pageSize'] = String(pageSize);
     }
 
-    return this.http.get<ShipmentsListResponse>('/api/shipments', { params });
+    return this.http.get<ShipmentsListResponse>('/api/shipments', { params }).pipe(
+      tap(({ warehouses }) => { if (warehouses) this.rememberWarehouses(warehouses); }),
+    );
   }
 }

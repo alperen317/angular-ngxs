@@ -62,7 +62,7 @@ export function openShipmentDatabase(
     database.function('lower_city', { deterministic: true }, (city) => String(city).toLowerCase());
     database.transaction(() => {
       const version = database.pragma('user_version', { simple: true });
-      if (version === 3) {
+      if (version === 4) {
         return;
       }
       if (version === 1) {
@@ -70,23 +70,30 @@ export function openShipmentDatabase(
       }
       if (version === 1 || version === 2) {
         database.exec('ALTER TABLE shipments ADD COLUMN version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1)');
-        database.pragma('user_version = 3');
-        return;
       }
-      if (version !== 0) {
+      if (![0, 1, 2, 3].includes(Number(version))) {
         throw new Error(`Unsupported shipment database schema version: ${version}.`);
       }
 
-      database.exec(schema);
-      const insertShipmentRow = database.prepare(insertShipment);
-      const insertEvent = database.prepare(insertStatusEvent);
-      for (const { history, archivedAt = null, version = 1, ...shipment } of loadSeed()) {
-        insertShipmentRow.run({ ...shipment, archivedAt, version });
-        for (const event of history) {
-          insertEvent.run({ ...event, shipmentId: shipment.id });
+      if (version === 0) {
+        database.exec(schema);
+        const insertShipmentRow = database.prepare(insertShipment);
+        const insertEvent = database.prepare(insertStatusEvent);
+        for (const { history, archivedAt = null, version = 1, ...shipment } of loadSeed()) {
+          insertShipmentRow.run({ ...shipment, archivedAt, version });
+          for (const event of history) {
+            insertEvent.run({ ...event, shipmentId: shipment.id });
+          }
         }
       }
-      database.pragma('user_version = 3');
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS warehouses (
+          id TEXT PRIMARY KEY, label TEXT NOT NULL COLLATE NOCASE UNIQUE, location TEXT
+        ) STRICT;
+        INSERT OR IGNORE INTO warehouses VALUES
+          ('warehouse-1', 'Warehouse 1', NULL), ('warehouse-2', 'Warehouse 2', NULL);
+      `);
+      database.pragma('user_version = 4');
     }).immediate();
     return database;
   } catch (error) {

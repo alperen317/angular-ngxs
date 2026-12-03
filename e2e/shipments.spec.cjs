@@ -47,6 +47,42 @@ test('creates and edits a shipment through the Angular forms', async ({ page }) 
     .toHaveCount(1);
 });
 
+test('adds a warehouse with a location and uses it after reload', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Add warehouse' }).click();
+  const warehouseForm = page.getByRole('region', { name: 'Add warehouse' });
+  await warehouseForm.getByRole('button', { name: 'Save warehouse' }).click();
+  await expect(warehouseForm.getByText('Enter a warehouse location.')).toBeVisible();
+  await warehouseForm.getByLabel('Warehouse name').fill('Anatolia Hub');
+  await warehouseForm.getByLabel('Location', { exact: true }).fill('Kadıköy, İstanbul');
+  await warehouseForm.getByRole('button', { name: 'Save warehouse' }).click();
+  await expect(page.getByText('Warehouse Anatolia Hub added', { exact: false })).toBeVisible();
+  const chart = page.getByRole('region', { name: 'Overdue by warehouse' });
+  await expect(chart.getByRole('button', { name: 'Anatolia Hub 0' })).toBeVisible();
+  await page.reload();
+  await expect(chart.getByRole('button', { name: 'Anatolia Hub 0' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add warehouse' }).click();
+  await page.getByText('Existing warehouses', { exact: true }).click();
+  await page.getByRole('button', { name: 'Edit location for Anatolia Hub' }).click();
+  const edit = page.getByRole('region', { name: 'Edit warehouse location' });
+  await expect(edit.getByLabel('Location', { exact: true })).toHaveValue('Kadıköy, İstanbul');
+  await edit.getByLabel('Location', { exact: true }).fill('Üsküdar, İstanbul');
+  await edit.getByRole('button', { name: 'Save warehouse' }).click();
+  await expect(page.getByText('Warehouse Anatolia Hub updated', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'New shipment' }).click();
+  const creation = page.getByRole('region', { name: 'Create shipment' });
+  await chooseOption(page, creation.getByRole('combobox', { name: 'Origin warehouse' }), 'Anatolia Hub');
+  await creation.getByRole('textbox', { name: 'Destination city' }).fill('Ankara');
+  await creation.getByLabel('Delivery date (UTC+3)').fill('15.01.2099');
+  await creation.getByLabel('Delivery time (UTC+3)').fill('14:30');
+  await creation.getByRole('button', { name: 'Create shipment' }).click();
+  const link = page.getByRole('status').filter({ hasText: 'was created' }).getByRole('link');
+  await link.click();
+  await expect(page).toHaveURL(/\/shipments\/shipment-/);
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Overview', exact: true })).toContainText('Üsküdar, İstanbul');
+});
+
 test('validates bulk rows, preserves them on failure, and saves them after retry', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Bulk draft' }).click();

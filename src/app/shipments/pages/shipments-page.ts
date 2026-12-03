@@ -16,6 +16,8 @@ import { BulkShipmentDraft } from '../components/bulk-shipment-draft';
 import { ShipmentInputForm } from '../components/shipment-input-form';
 import { ShipmentOperations } from '../components/shipment-operations';
 import { WarehouseOverdueChart } from '../components/warehouse-overdue-chart';
+import { WarehouseCreateForm } from '../components/warehouse-create-form';
+import { ShipmentsService } from '../data-access/shipments.service';
 import {
   ShipmentDateTimePipe,
   calendarDateFromIsoDay,
@@ -28,11 +30,10 @@ import {
   DEFAULT_SHIPMENT_PAGE_SIZE,
   sameShipmentDeliveryFields,
   shipmentStatusLabels,
-  shipmentWarehouseLabel,
-  shipmentWarehouses,
   type CreateShipmentInput,
   type ShipmentDeliveryFilters,
   type ShipmentStatus,
+  type Warehouse,
 } from '../shipment.model';
 import { SetShipmentArchived } from '../state/shipment-detail.actions';
 import {
@@ -83,6 +84,7 @@ function readPositiveInteger(
     ShipmentInputForm,
     ShipmentOperations,
     WarehouseOverdueChart,
+    WarehouseCreateForm,
     ShipmentDateTimePipe,
   ],
   providers: shipmentCalendarProviders,
@@ -107,14 +109,15 @@ export class ShipmentsPage {
   protected readonly pageSizeOptions = [2, 10, 20, 50];
   protected readonly statusLabels = shipmentStatusLabels;
   protected readonly filterStatuses = filterStatuses;
-  protected readonly warehouses = shipmentWarehouses;
-  protected readonly warehouseLabel = shipmentWarehouseLabel;
+  private readonly shipmentService = inject(ShipmentsService);
+  protected readonly warehouses = this.shipmentService.warehouses;
+  protected readonly warehouseLabel = this.shipmentService.warehouseLabel;
   protected readonly deliveryFilters = this.store.selectSignal(ShipmentsState.deliveryFilters);
   protected readonly showFilters = signal(false);
   protected readonly activityEnabled = isDevMode();
   protected readonly showActivity = signal(false);
   private readonly appliedSearch = signal('');
-  private readonly warehouseOverdueRows = this.store.selectSignal(ShipmentsState.warehouseOverdueRows);
+  private readonly warehouseOverdueCounts = this.store.selectSignal(ShipmentsState.warehouseOverdueCounts);
   protected readonly appliedFilters = computed(() => {
     const status = this.selectedStatus();
     const search = this.appliedSearch();
@@ -123,13 +126,11 @@ export class ShipmentsPage {
     if (search) filters.push({ key: 'q', label: `Search: ${search}` });
     if (status) filters.push({ key: 'status', label: shipmentStatusLabels[status] });
     if (warehouseId) {
-      const warehouse = overdue && this.loadStatus() === 'success'
-        ? this.warehouseOverdueRows()?.find((row) => row.id === warehouseId)
-        : null;
+      const counts = overdue && this.loadStatus() === 'success' ? this.warehouseOverdueCounts() : null;
       filters.push({
         key: 'warehouseId',
-        label: shipmentWarehouseLabel(warehouseId),
-        detail: warehouse ? `${warehouse.count} overdue` : undefined,
+        label: this.warehouseLabel(warehouseId),
+        detail: counts ? `${counts[warehouseId] ?? 0} overdue` : undefined,
       });
     }
     if (deliveryFrom) filters.push({ key: 'deliveryFrom', label: `From ${displayIsoDay(deliveryFrom)}` });
@@ -146,6 +147,10 @@ export class ShipmentsPage {
   protected readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly showCreateForm = signal(false);
   protected readonly showBulkDraft = signal(false);
+  protected readonly showWarehouseForm = signal(false);
+  protected readonly createdWarehouse = signal<Warehouse | null>(null);
+  protected readonly editingWarehouse = signal<Warehouse | null>(null);
+  protected readonly warehouseWasEdited = signal(false);
 
   constructor() {
     const routeQuery = this.router.events.pipe(
@@ -224,7 +229,9 @@ export class ShipmentsPage {
   private readRouteQuery() {
     const params = this.route.snapshot.queryParamMap;
     const status = params.get('status');
-    const warehouseId = shipmentWarehouses.find(({ id }) => id === params.get('warehouseId'))?.id;
+    const warehouseParam = params.get('warehouseId');
+    const warehouseId = warehouseParam && /^warehouse-[a-z0-9-]+$/.test(warehouseParam)
+      ? warehouseParam : undefined;
     const deliveryFrom = readIsoDay(params.get('deliveryFrom'));
     const deliveryTo = readIsoDay(params.get('deliveryTo'));
     const reversed = !!(deliveryFrom && deliveryTo && deliveryFrom > deliveryTo);
@@ -256,6 +263,17 @@ export class ShipmentsPage {
   protected openBulkDraft(): void {
     this.store.dispatch([new ResetBatchCreation(), new ResetShipmentCreation()]);
     this.showBulkDraft.set(true);
+  }
+
+  protected warehouseCreated(warehouse: Warehouse): void {
+    this.warehouseWasEdited.set(this.editingWarehouse() !== null);
+    this.createdWarehouse.set(warehouse);
+    this.closeWarehouseForm();
+  }
+
+  protected closeWarehouseForm(): void {
+    this.showWarehouseForm.set(false);
+    this.editingWarehouse.set(null);
   }
 
   protected saveBulkDraft(inputs: readonly CreateShipmentInput[]): void {

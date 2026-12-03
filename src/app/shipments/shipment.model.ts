@@ -9,13 +9,10 @@ export const shipmentStatusLabels: Readonly<Record<ShipmentStatus, string>> = {
 
 export const DEFAULT_SHIPMENT_PAGE_SIZE = 10;
 
-export const shipmentWarehouses = [
-  { id: 'warehouse-1', label: 'Warehouse 1' },
-  { id: 'warehouse-2', label: 'Warehouse 2' },
-] as const;
-
-export function shipmentWarehouseLabel(id: string): string {
-  return shipmentWarehouses.find((warehouse) => warehouse.id === id)?.label ?? id;
+export interface Warehouse {
+  readonly id: string;
+  readonly label: string;
+  readonly location: string | null;
 }
 
 export interface ShipmentDeliveryFilters {
@@ -65,6 +62,7 @@ export interface ShipmentsListResponse {
   readonly page: number;
   readonly pageSize: number;
   readonly summary?: ShipmentSummary;
+  readonly warehouses?: readonly Warehouse[];
 }
 
 export interface ShipmentSummary {

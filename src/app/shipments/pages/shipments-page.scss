@@ -31,11 +31,27 @@ h1 {
   font-size: 1.125rem;
 }
 
-.shipment-controls {
+.shipment-controls,
+.shipment-title {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+
+.shipment-title { align-items: center; }
+
+@media (max-width: 39rem) {
+  .shipment-title {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .shipment-title button {
+    --mat-button-text-container-height: 32px;
+    --mat-button-text-touch-target-display: none;
+  }
+}
+
 
 .shipment-workspace,
 .shipment-create,

@@ -83,7 +83,12 @@
             </div>
             <div>
               <dt>Origin warehouse</dt>
-              <dd>{{ warehouseLabel(shipment.originWarehouseId) }}</dd>
+              <dd>
+                {{ warehouseLabel(shipment.originWarehouseId) }}
+                @if (warehouseLocation(shipment.originWarehouseId); as location) {
+                  <br /><small>{{ location }}</small>
+                }
+              </dd>
             </div>
             <div>
               <dt>Estimated delivery (UTC+3)</dt>

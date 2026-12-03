@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -6,6 +6,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 
 import type { CreateShipmentInput } from '../shipment.model';
+import { ShipmentsService } from '../data-access/shipments.service';
 import { deliveryLocalMinute, isoDayFromCalendarDate, shipmentCalendarProviders } from '../shipment-date';
 
 export function createShipmentForm() {
@@ -50,4 +51,5 @@ export function readShipmentDraft(
 })
 export class ShipmentFormFields {
   readonly group = input.required<ReturnType<typeof createShipmentForm>>();
+  protected readonly warehouses = inject(ShipmentsService).warehouses;
 }

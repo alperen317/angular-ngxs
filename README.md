@@ -558,8 +558,8 @@ The comparison uses every page and follows the search, status, delivery dates,
 and active or archived scope. The warehouse selection does not narrow the chart.
 
 The API returns the grouped counts in `summary.overdueByWarehouse`. The
-memoized `ShipmentsState.warehouseOverdueRows` selector supplies chart rows and
-relative bar widths. Both the chart and the list page consume it via
+memoized `ShipmentsState.warehouseOverdueCounts` selector supplies counts.
+Both the chart and the list page consume it via
 `selectSignal`. The list page uses the same count in the applied warehouse filter.
 
 ## Step 47: Preview a bulk shipment draft
@@ -576,6 +576,13 @@ Select **Save shipments** after previewing up to 50 rows. The
 `CreateShipmentsBatch` action tracks the save result. The API validates every
 row and writes the shipments and their initial history in one SQLite transaction.
 On failure the form keeps its values so you can retry.
+
+## Step 49: Add a warehouse and location
+
+Open **Add warehouse** on the shipment list. Save a name and a city, district,
+or street address. SQLite stores the warehouse and the shipment forms, warehouse
+filter, and overdue chart use the updated catalog. Expand **Existing warehouses**
+in the form to add or edit the location of an existing warehouse.
 
 ## Verification
 

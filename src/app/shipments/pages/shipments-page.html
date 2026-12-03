@@ -1,22 +1,39 @@
 <main class="shipments">
   <header class="shipments-header">
-    <h1>Shipments</h1>
+    <div class="shipment-title">
+      <h1>Shipments</h1>
+      <button mat-button type="button" [attr.aria-expanded]="showWarehouseForm()"
+        [disabled]="showCreateForm() || showBulkDraft() || showWarehouseForm()"
+        (click)="createdWarehouse.set(null); showWarehouseForm.set(true)">Add warehouse</button>
+    </div>
     <div class="shipment-controls">
       <button mat-flat-button type="button"
         [attr.aria-expanded]="showCreateForm()"
-        [disabled]="showCreateForm() || showBulkDraft() || creationState().status === 'saving'"
+        [disabled]="showCreateForm() || showBulkDraft() || showWarehouseForm() || creationState().status === 'saving'"
         (click)="openCreateForm()">
         <span class="new-shipment-icon" aria-hidden="true">+</span>
         New shipment
       </button>
       <button mat-stroked-button type="button" [attr.aria-expanded]="showBulkDraft()"
-        [disabled]="showCreateForm() || showBulkDraft() || creationState().status === 'saving'"
+        [disabled]="showCreateForm() || showBulkDraft() || showWarehouseForm() || creationState().status === 'saving'"
         (click)="openBulkDraft()">Bulk draft</button>
     </div>
   </header>
 
   @let creation = creationState();
   @let batch = batchCreation();
+  @if (showWarehouseForm()) {
+    <section class="shipment-create" aria-labelledby="create-warehouse-heading">
+      <h2 id="create-warehouse-heading">{{ editingWarehouse() ? 'Edit warehouse location' : 'Add warehouse' }}</h2>
+      <app-warehouse-create-form [editing]="editingWarehouse()" (editRequested)="editingWarehouse.set($event)"
+        (closed)="closeWarehouseForm()" (created)="warehouseCreated($event)" />
+    </section>
+  }
+  @if (createdWarehouse(); as warehouse) {
+    <p class="shipment-created" role="status">
+      Warehouse {{ warehouse.label }} {{ warehouseWasEdited() ? 'updated' : 'added' }} · {{ warehouse.location }}
+    </p>
+  }
   @if (showBulkDraft()) {
     <section class="shipment-create" aria-labelledby="bulk-draft-heading">
       <h2 id="bulk-draft-heading">Bulk shipment draft</h2>
@@ -88,7 +105,7 @@
             <mat-label>Origin warehouse</mat-label>
             <mat-select formControlName="warehouseId">
               <mat-option value="">All warehouses</mat-option>
-              @for (warehouse of warehouses; track warehouse.id) {
+              @for (warehouse of warehouses(); track warehouse.id) {
                 <mat-option [value]="warehouse.id">{{ warehouse.label }}</mat-option>
               }
             </mat-select>

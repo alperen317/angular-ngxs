@@ -10,10 +10,10 @@ import { distinctUntilChanged, filter, map } from 'rxjs';
 
 import { ShipmentActivityPanel } from '../activity/shipment-activity-panel';
 import { ShipmentInputForm } from '../components/shipment-input-form';
+import { ShipmentsService } from '../data-access/shipments.service';
 import { ShipmentDateTimePipe } from '../shipment-date';
 import {
   shipmentStatusLabels,
-  shipmentWarehouseLabel,
   type CreateShipmentInput,
   type ShipmentDetail,
   type ShipmentStatus,
@@ -49,6 +49,7 @@ const nextStatuses: Readonly<Record<ShipmentStatus, readonly ShipmentStatus[]>> 
 export class ShipmentDetailPage {
   private readonly route = inject(ActivatedRoute);
   private readonly store = inject(Store);
+  private readonly shipmentService = inject(ShipmentsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly conflictAlert = viewChild<ElementRef<HTMLElement>>('conflictAlert');
 
@@ -73,7 +74,9 @@ export class ShipmentDetailPage {
   );
   protected readonly editingShipment = signal<ShipmentDetail | null>(null);
   protected readonly statusLabels = shipmentStatusLabels;
-  protected readonly warehouseLabel = shipmentWarehouseLabel;
+  protected readonly warehouseLabel = this.shipmentService.warehouseLabel;
+  protected readonly warehouseLocation = (id: string) =>
+    this.shipmentService.warehouses().find((warehouse) => warehouse.id === id)?.location;
   protected readonly statusControl = new FormControl<ShipmentStatus | null>(null);
   protected readonly statusForm = new FormGroup({ status: this.statusControl });
   private readonly shipment = computed(() => this.view().shipment);
@@ -110,6 +113,13 @@ export class ShipmentDetailPage {
 
   protected load(id: string): void {
     this.store.dispatch(new LoadShipmentDetail(id)).subscribe({
+      next: () => {
+        const warehouseId = this.shipment()?.originWarehouseId;
+        if (warehouseId && this.warehouseLabel(warehouseId) === warehouseId) {
+          this.shipmentService.loadWarehouses().pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({ error: () => {} });
+        }
+      },
       // The state translates HTTP failures into view states.
       error: () => {},
     });

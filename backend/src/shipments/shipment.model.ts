@@ -42,6 +42,13 @@ export interface ShipmentsListResponse {
   readonly page: number;
   readonly pageSize: number;
   readonly summary: ShipmentSummary;
+  readonly warehouses: readonly Warehouse[];
+}
+
+export interface Warehouse {
+  readonly id: string;
+  readonly label: string;
+  readonly location: string | null;
 }
 
 export interface ShipmentSummary {

@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, effect, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 
 import { ShipmentDateTimePipe } from '../shipment-date';
-import { shipmentWarehouseLabel, type CreateShipmentInput } from '../shipment.model';
+import type { CreateShipmentInput } from '../shipment.model';
+import { ShipmentsService } from '../data-access/shipments.service';
 import { ShipmentFormFields, createShipmentForm, readShipmentDraft } from './shipment-form-fields';
 
 @Component({
@@ -30,7 +31,7 @@ export class BulkShipmentDraft {
   protected readonly form = new FormGroup({ rows: this.rows });
   protected readonly preview = signal<readonly CreateShipmentInput[] | null>(null);
   protected readonly invalidDeliveryRows = signal<readonly number[]>([]);
-  protected readonly warehouseLabel = shipmentWarehouseLabel;
+  protected readonly warehouseLabel = inject(ShipmentsService).warehouseLabel;
 
   constructor() {
     effect(() => {

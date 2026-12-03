@@ -8,7 +8,7 @@
   @if (status() !== 'error' && rows(); as warehouses) {
     <div class="warehouse-bars" role="group" aria-label="Filter overdue shipments by warehouse">
       @for (warehouse of warehouses; track warehouse.id) {
-        <button type="button" [attr.aria-pressed]="selected() === warehouse.id"
+        <button type="button" [attr.title]="warehouse.location" [attr.aria-pressed]="selected() === warehouse.id"
           (click)="warehouseSelected.emit(selected() === warehouse.id ? null : warehouse.id)">
           <span>{{ warehouse.label }}</span>
           <strong>{{ warehouse.count }}</strong>

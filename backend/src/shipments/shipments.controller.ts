@@ -17,6 +17,7 @@ import {
   shipmentStatuses,
   type CreateShipmentInput,
   type ShipmentDetail,
+  type Warehouse,
   type ShipmentStatus,
   type ShipmentsListResponse,
   type UpdateShipmentDetailsInput,
@@ -31,17 +32,27 @@ function readShipmentPayload(body: unknown): Record<string, unknown> {
   return body as Record<string, unknown>;
 }
 
-function parseCreateShipment(body: unknown): CreateShipmentInput {
+type WarehouseLookup = (id: string) => boolean;
+
+function parseWarehouseLocation(input: unknown): string {
+  const location = typeof input === 'string' ? input.trim() : '';
+  if (!location || location.length > 200) {
+    throw new BadRequestException('Enter a warehouse location of up to 200 characters.');
+  }
+  return location;
+}
+
+function parseCreateShipment(body: unknown, exists: WarehouseLookup): CreateShipmentInput {
   const payload = readShipmentPayload(body);
   return {
-    originWarehouseId: parseWarehouse(payload.originWarehouseId),
+    originWarehouseId: parseWarehouse(payload.originWarehouseId, exists),
     destinationCity: parseCity(payload.destinationCity),
     estimatedDeliveryAt: parseDeliveryTime(payload.estimatedDeliveryAt),
   };
 }
 
-function parseWarehouse(input: unknown): string {
-  if (input !== 'warehouse-1' && input !== 'warehouse-2') {
+function parseWarehouse(input: unknown, exists: WarehouseLookup): string {
+  if (typeof input !== 'string' || !exists(input)) {
     throw new BadRequestException('Select a valid origin warehouse.');
   }
   return input;
@@ -95,7 +106,7 @@ function parseOptionalFlag(input: unknown, parameter: string): boolean {
   return input === 'true';
 }
 
-function parseDetailsPatch(body: unknown): UpdateShipmentDetailsInput {
+function parseDetailsPatch(body: unknown, exists: WarehouseLookup): UpdateShipmentDetailsInput {
   const payload = readShipmentPayload(body);
   const fields = Object.keys(payload);
   const editableFields = ['originWarehouseId', 'destinationCity', 'estimatedDeliveryAt'];
@@ -105,7 +116,7 @@ function parseDetailsPatch(body: unknown): UpdateShipmentDetailsInput {
 
   return {
     ...('originWarehouseId' in payload && {
-      originWarehouseId: parseWarehouse(payload.originWarehouseId),
+      originWarehouseId: parseWarehouse(payload.originWarehouseId, exists),
     }),
     ...('destinationCity' in payload && { destinationCity: parseCity(payload.destinationCity) }),
     ...('estimatedDeliveryAt' in payload && {
@@ -120,7 +131,7 @@ export class ShipmentsController {
 
   @Post()
   create(@Body() body: unknown): ShipmentDetail {
-    return this.shipments.create(parseCreateShipment(body));
+    return this.shipments.create(parseCreateShipment(body, this.shipments.warehouseExists));
   }
 
   @Post('batch')
@@ -128,7 +139,27 @@ export class ShipmentsController {
     if (!Array.isArray(body) || body.length < 1 || body.length > 50) {
       throw new BadRequestException('Provide between 1 and 50 shipments.');
     }
-    return this.shipments.createBatch(body.map(parseCreateShipment));
+    return this.shipments.createBatch(body.map((row) => parseCreateShipment(row, this.shipments.warehouseExists)));
+  }
+
+  @Get('warehouses')
+  listWarehouses(): Warehouse[] {
+    return this.shipments.listWarehouses();
+  }
+
+  @Post('warehouses')
+  createWarehouse(@Body() body: unknown): Warehouse {
+    const payload = readShipmentPayload(body);
+    const label = typeof payload.label === 'string' ? payload.label.trim() : '';
+    if (!label || label.length > 80) {
+      throw new BadRequestException('Enter a warehouse name of up to 80 characters.');
+    }
+    return this.shipments.createWarehouse(label, parseWarehouseLocation(payload.location));
+  }
+
+  @Patch('warehouses/:id')
+  updateWarehouseLocation(@Param('id') id: string, @Body() body: unknown): Warehouse {
+    return this.shipments.updateWarehouseLocation(id, parseWarehouseLocation(readShipmentPayload(body).location));
   }
 
   @Get()
@@ -162,7 +193,7 @@ export class ShipmentsController {
     return this.shipments.list({
       status, query, page, pageSize,
       archived: parseOptionalFlag(archived, 'archived'),
-      warehouseId: warehouseId === undefined ? undefined : parseWarehouse(warehouseId),
+      warehouseId: warehouseId === undefined ? undefined : parseWarehouse(warehouseId, this.shipments.warehouseExists),
       deliveryFrom: from,
       deliveryTo: to,
       overdue: parseOptionalFlag(overdue, 'overdue'),
@@ -200,6 +231,6 @@ export class ShipmentsController {
   @Patch(':id')
   updateDetails(@Param('id') id: string, @Body() body: unknown): ShipmentDetail {
     const { version, ...changes } = readShipmentPayload(body);
-    return this.shipments.updateDetails(id, parseDetailsPatch(changes), parseVersion(version));
+    return this.shipments.updateDetails(id, parseDetailsPatch(changes, this.shipments.warehouseExists), parseVersion(version));
   }
 }
